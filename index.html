@@ -10,29 +10,28 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-  <!-- ===================================================================== -->
-  <!-- HALAMAN LOGIN (TAMPIL OTOMATIS JIKA BELUM LOGIN)                      -->
-  <!-- ===================================================================== -->
-  <div id="halaman-login" class="min-h-screen flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-7 shadow-2xl">
-      <div class="mb-6">
-        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+  <!-- POP-UP LOGIN OVERLAY -->
+  <div id="modal-login" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="text-center mb-5">
+        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
           DSJB • UP3 MUARA BUNGO
         </span>
-        <h1 class="text-2xl font-bold text-white mt-2">Login Dashboard AI 2026</h1>
-        <p class="text-xs text-slate-400 mt-1">Masukkan ID User (Email) dan Password untuk mengakses data kontrak & anggaran.</p>
+        <h2 class="text-xl font-bold text-white mt-2.5">Akses Dashboard AI 2026</h2>
+        <p class="text-xs text-slate-400 mt-1">Masukkan Username dan Password untuk membuka data.</p>
       </div>
 
-      <div id="login-error" class="hidden mb-4 bg-rose-950/80 border border-rose-700/70 text-rose-200 text-xs px-3.5 py-2.5 rounded-lg"></div>
+      <div id="login-error" class="hidden mb-4 bg-rose-950/90 border border-rose-700/70 text-rose-200 text-xs px-3 py-2 rounded-lg text-center"></div>
 
-      <form onsubmit="prosesLogin(event)" class="space-y-4 text-sm">
+      <form onsubmit="prosesLogin(event)" class="space-y-3.5 text-sm">
         <div>
-          <label class="text-slate-300 text-xs font-medium">ID User (Email)</label>
+          <label class="text-slate-300 text-xs font-medium">Username</label>
           <input
-            type="email"
-            id="login-email"
+            type="text"
+            id="login-username"
             required
-            placeholder="admin.mbo@pln.co.id"
+            autocomplete="username"
+            placeholder="Ketik username Anda"
             class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500"
           />
         </div>
@@ -42,6 +41,7 @@
             type="password"
             id="login-password"
             required
+            autocomplete="current-password"
             placeholder="••••••••"
             class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500"
           />
@@ -49,18 +49,16 @@
         <button
           type="submit"
           id="btn-login"
-          class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg transition shadow-md mt-2"
+          class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg transition shadow-lg mt-2"
         >
-          Masuk ke Dashboard
+          Masuk
         </button>
       </form>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- KONTEN UTAMA DASHBOARD (TERSEMBUNYI SAMPAI LOGIN BERHASIL)            -->
-  <!-- ===================================================================== -->
-  <div id="halaman-dashboard" class="hidden p-4 md:p-6">
+  <!-- KONTEN UTAMA DASHBOARD -->
+  <div id="konten-dashboard" class="p-4 md:p-6 blur-sm pointer-events-none select-none transition duration-300">
     <div class="max-w-7xl mx-auto">
 
       <!-- Header -->
@@ -68,8 +66,8 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full">DSJB • UP3 MUARA BUNGO</span>
-            <span id="user-aktif" class="text-xs text-sky-400 font-medium"></span>
-            <span id="last-sync" class="text-xs text-slate-500">Memuat...</span>
+            <span id="user-aktif" class="text-xs text-sky-400 font-semibold"></span>
+            <span id="last-sync" class="text-xs text-slate-500">Menunggu login...</span>
           </div>
           <h1 class="text-2xl md:text-3xl font-bold text-white mt-1">Dashboard Monitoring AI & Kontrak 2026</h1>
         </div>
@@ -122,8 +120,16 @@
             Refresh
           </button>
 
-          <button onclick="prosesLogout()" class="bg-rose-900/60 hover:bg-rose-800 border border-rose-700/60 text-rose-200 font-medium px-3 py-2 rounded-lg text-sm transition">
-            Keluar
+          <!-- Ikon Kecil Log Out Akun -->
+          <button
+            onclick="prosesLogout()"
+            title="Log Out Akun"
+            aria-label="Log Out Akun"
+            class="p-2 rounded-lg bg-slate-900 hover:bg-rose-950 border border-slate-800 hover:border-rose-700/70 text-slate-400 hover:text-rose-400 transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
           </button>
         </div>
       </div>
@@ -235,7 +241,7 @@
               </tr>
             </thead>
             <tbody id="tabel-body" class="divide-y divide-slate-800 text-sm">
-              <tr><td colspan="8" class="p-8 text-center text-slate-500">Memuat data dari Supabase...</td></tr>
+              <tr><td colspan="8" class="p-8 text-center text-slate-500">Silakan login terlebih dahulu...</td></tr>
             </tbody>
           </table>
         </div>
@@ -349,6 +355,7 @@
   <script>
     const SUPABASE_URL = 'https://zhorrsjhbdfegjqglicr.supabase.co';
     const SUPABASE_ANON_KEY = 'PASTE_LEGACY_ANON_KEY_EYJ_ANDA_DISINI';
+    const DOMAIN_INTERNAL = '@mbo.local';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let dataAsli = [];
@@ -357,54 +364,56 @@
 
     const formatRp = (angka) => 'Rp ' + (Number(angka) || 0).toLocaleString('id-ID');
 
-    // =========================================================================
-    // KONTROL AUTENTIKASI (LOGIN / LOGOUT / CEK SESI)
-    // =========================================================================
     async function cekSesiLogin() {
       const { data: { session } } = await db.auth.getSession();
       if (session && session.user) {
-        tampilkanDashboard(session.user);
+        bukaKunciDashboard(session.user);
       } else {
-        tampilkanLogin();
+        kunciDashboard();
       }
     }
 
-    function tampilkanLogin() {
-      document.getElementById('halaman-login').classList.remove('hidden');
-      document.getElementById('halaman-dashboard').classList.add('hidden');
+    function kunciDashboard() {
+      document.getElementById('modal-login').classList.remove('hidden');
+      const dash = document.getElementById('konten-dashboard');
+      dash.classList.add('blur-sm', 'pointer-events-none', 'select-none');
     }
 
-    function tampilkanDashboard(user) {
-      document.getElementById('halaman-login').classList.add('hidden');
-      document.getElementById('halaman-dashboard').classList.remove('hidden');
-      document.getElementById('user-aktif').textContent = `• ${user.email}`;
+    function bukaKunciDashboard(user) {
+      document.getElementById('modal-login').classList.add('hidden');
+      const dash = document.getElementById('konten-dashboard');
+      dash.classList.remove('blur-sm', 'pointer-events-none', 'select-none');
+
+      const usernameTampil = (user.email || '').split('@')[0];
+      document.getElementById('user-aktif').textContent = `• ${usernameTampil}`;
       muatData();
     }
 
     async function prosesLogin(e) {
       e.preventDefault();
-      const email = document.getElementById('login-email').value.trim();
+      const inputUser = document.getElementById('login-username').value.trim().toLowerCase();
+      const email = inputUser.includes('@') ? inputUser : `${inputUser}${DOMAIN_INTERNAL}`;
       const password = document.getElementById('login-password').value;
       const errBox = document.getElementById('login-error');
       const btn = document.getElementById('btn-login');
 
       errBox.classList.add('hidden');
       btn.disabled = true;
-      btn.textContent = 'Memeriksa kredensial...';
+      btn.textContent = 'Memeriksa...';
 
       const { data, error } = await db.auth.signInWithPassword({ email, password });
 
       btn.disabled = false;
-      btn.textContent = 'Masuk ke Dashboard';
+      btn.textContent = 'Masuk';
 
       if (error) {
-        errBox.textContent = 'Login gagal: ID User atau Password salah (' + error.message + ')';
+        errBox.textContent = 'Username atau Password salah. Silakan coba lagi.';
         errBox.classList.remove('hidden');
         return;
       }
 
       if (data.user) {
-        tampilkanDashboard(data.user);
+        bukaKunciDashboard(data.user);
       }
     }
 
@@ -412,13 +421,12 @@
       await db.auth.signOut();
       dataAsli = [];
       dataTampil = [];
+      document.getElementById('tabel-body').innerHTML =
+        `<tr><td colspan="8" class="p-8 text-center text-slate-500">Sesi berakhir. Silakan login kembali...</td></tr>`;
       document.getElementById('login-password').value = '';
-      tampilkanLogin();
+      kunciDashboard();
     }
 
-    // =========================================================================
-    // DROPDOWN EXCEL & FUNGSI DASHBOARD
-    // =========================================================================
     function toggleDropdownExcel() {
       document.getElementById('menu-dropdown-excel').classList.toggle('hidden');
     }
@@ -880,7 +888,6 @@
       link.click();
     }
 
-    // Jalankan pengecekan login saat halaman pertama kali dibuka
     cekSesiLogin();
   </script>
 </body>
