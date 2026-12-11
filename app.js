@@ -1091,39 +1091,68 @@ cekSesiLogin();
 function terapkanTampilanVendor(role) {
   if (role !== 'vendor') return;
 
-  // 1. Sembunyikan elemen berdasarkan ID spesifik (Logsheet Edit & Tab Logsheet AI)
-  ['nav-logsheet', 'tab-log-ai'].forEach(id => {
+  // 1. Sembunyikan elemen spesifik berdasarkan ID (jika ada)
+  ['nav-logsheet', 'tab-log-ai', 'nav-ai', 'nav-upload'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
 
-  // 2. Sembunyikan menu sidebar, tab AI, dan pintasan Logsheet berdasarkan teks
-  document.querySelectorAll('aside div, aside button, aside a, nav button, main button').forEach(el => {
-    const teks = (el.textContent || '').trim().toUpperCase();
-    if (
-      teks === 'MONITORING AI' ||
-      teks === 'TEMPLATE & HISTORIS' ||
-      teks.includes('LOGSHEET EDIT') ||
-      teks.includes('LOGSHEET MONITORING AI') ||
-      teks.includes('MONITORING AI (ANGGARAN INVESTASI)')
-    ) {
-      if (el.closest('aside')) {
-        el.style.display = 'none';
-        if (el.nextElementSibling) el.nextElementSibling.style.display = 'none';
-      } else {
-        el.style.display = 'none';
+  // 2. Sembunyikan menu di dalam sidebar secara selektif (hanya elemen akhir tanpa membungkus seluruh sidebar)
+  const sidebar = document.querySelector('aside');
+  if (sidebar) {
+    // Pastikan container utama sidebar tetap tampil
+    sidebar.style.display = '';
+    sidebar.querySelectorAll('div, nav').forEach(box => {
+      if (box.querySelector('aside')) return;
+    });
+
+    sidebar.querySelectorAll('button, a, div, span, p').forEach(el => {
+      // Lewati elemen yang memiliki banyak anak menu (pembungkus utama sidebar)
+      if (el.querySelectorAll('button, a').length > 6) return;
+
+      const teks = (el.textContent || '').trim().toUpperCase();
+      if (
+        teks === 'MONITORING AI' ||
+        teks === 'TEMPLATE & HISTORIS' ||
+        teks === 'LOGSHEET EDIT' ||
+        teks === 'LOGSHEET EDIT EDIT' ||
+        teks === 'PEMASARAN' ||
+        teks === 'LISDES' ||
+        teks === 'EFISIENSI DISTRIBUSI' ||
+        teks === 'EVAKUASI DAYA & JTM' ||
+        teks === 'KEANDALAN' ||
+        teks === 'SEMUA PROGRAM AI' ||
+        teks.startsWith('TEMPLATE & UPLOAD') ||
+        teks.startsWith('HISTORIS UPLOAD')
+      ) {
+        const item = el.closest('button, a') || el;
+        item.style.display = 'none';
+        // Jika ini judul grup menu (seperti MONITORING AI), sembunyikan daftar submenu tepat di bawahnya
+        if (
+          (teks === 'MONITORING AI' || teks === 'TEMPLATE & HISTORIS') &&
+          item.nextElementSibling &&
+          item.nextElementSibling.querySelectorAll('button, a').length <= 6
+        ) {
+          item.nextElementSibling.style.display = 'none';
+        }
       }
+    });
+  }
+
+  // 3. Sembunyikan tab Monitoring AI & Logsheet AI di area konten utama (main)
+  document.querySelectorAll('main button').forEach(btn => {
+    const teks = (btn.textContent || '').trim().toUpperCase();
+    if (
+      teks.includes('MONITORING AI (ANGGARAN INVESTASI)') ||
+      teks.includes('LOGSHEET MONITORING AI') ||
+      teks.includes('LOGSHEET EDIT')
+    ) {
+      btn.style.display = 'none';
     }
   });
 
-  // 3. Jika sedang berada di halaman Logsheet, paksa kembali ke Dashboard VIP
-  const viewLogsheet = document.getElementById('view-logsheet');
-  if (viewLogsheet && !viewLogsheet.classList.contains('hidden')) {
-    if (typeof bukaHalaman === 'function') bukaHalaman('dashboard');
-  }
-
   // 4. Pastikan tab aktif dikunci ke Monitoring VIP
-  const tabVip = Array.from(document.querySelectorAll('button')).find(b =>
+  const tabVip = Array.from(document.querySelectorAll('main button')).find(b =>
     b.textContent.toUpperCase().includes('MONITORING VIP (CENTRALIZED PAYMENT)')
   );
   if (tabVip) tabVip.click();
