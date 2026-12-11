@@ -1087,3 +1087,38 @@ async function unduhExcelAi(hanyaTemplateKosong = false) {
 }
 
 cekSesiLogin();
+// Sembunyikan menu AI & Template jika user login dengan role 'vendor'
+function terapkanTampilanVendor(role) {
+  if (role !== 'vendor') return;
+
+  // 1. Sembunyikan menu sidebar & tab Monitoring AI
+  document.querySelectorAll('aside div, aside button, aside a, nav button, main button').forEach(el => {
+    const teks = (el.textContent || '').trim().toUpperCase();
+    if (
+      teks === 'MONITORING AI' ||
+      teks === 'TEMPLATE & HISTORIS' ||
+      teks.includes('MONITORING AI (ANGGARAN INVESTASI)')
+    ) {
+      if (el.tagName === 'BUTTON' && teks.includes('MONITORING AI (ANGGARAN INVESTASI)')) {
+        el.style.display = 'none';
+      } else if (el.closest('aside')) {
+        el.style.display = 'none';
+        if (el.nextElementSibling) el.nextElementSibling.style.display = 'none';
+      }
+    }
+  });
+
+  // 2. Pastikan tab aktif dikunci ke Monitoring VIP
+  const tabVip = Array.from(document.querySelectorAll('button')).find(b =>
+    b.textContent.toUpperCase().includes('MONITORING VIP (CENTRALIZED PAYMENT)')
+  );
+  if (tabVip) tabVip.click();
+}
+
+// Jalankan otomatis setiap kali userProfile sudah termuat
+const cekRoleVendorInterval = setInterval(() => {
+  if (typeof userProfile !== 'undefined' && userProfile && userProfile.role) {
+    terapkanTampilanVendor(userProfile.role);
+    clearInterval(cekRoleVendorInterval);
+  }
+}, 200);
