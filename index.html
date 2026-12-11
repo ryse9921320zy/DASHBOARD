@@ -8,180 +8,237 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-6 font-sans">
-  <div class="max-w-7xl mx-auto">
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-    <!-- Header -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full">DSJB • UP3 MUARA BUNGO</span>
-          <span id="last-sync" class="text-xs text-slate-500">Memuat...</span>
-        </div>
-        <h1 class="text-2xl md:text-3xl font-bold text-white mt-1">Dashboard Monitoring AI & Kontrak 2026</h1>
+  <!-- ===================================================================== -->
+  <!-- HALAMAN LOGIN (TAMPIL OTOMATIS JIKA BELUM LOGIN)                      -->
+  <!-- ===================================================================== -->
+  <div id="halaman-login" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-7 shadow-2xl">
+      <div class="mb-6">
+        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+          DSJB • UP3 MUARA BUNGO
+        </span>
+        <h1 class="text-2xl font-bold text-white mt-2">Login Dashboard AI 2026</h1>
+        <p class="text-xs text-slate-400 mt-1">Masukkan ID User (Email) dan Password untuk mengakses data kontrak & anggaran.</p>
       </div>
 
-      <!-- Tombol Aksi Sudut Kanan Atas -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="bukaModalInput()" class="bg-sky-600 hover:bg-sky-500 text-white font-medium px-3.5 py-2 rounded-lg text-sm transition">
-          + Tambah Data
-        </button>
+      <div id="login-error" class="hidden mb-4 bg-rose-950/80 border border-rose-700/70 text-rose-200 text-xs px-3.5 py-2.5 rounded-lg"></div>
 
-        <!-- 1 Dropdown Gabungan: Download Template, Upload Template, Download Excel -->
-        <div class="relative inline-block text-left" id="excel-dropdown-wrapper">
-          <button type="button" onclick="toggleDropdownExcel()" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium px-3.5 py-2 rounded-lg text-sm transition">
-            <span>Template & Excel</span>
-            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-            </svg>
+      <form onsubmit="prosesLogin(event)" class="space-y-4 text-sm">
+        <div>
+          <label class="text-slate-300 text-xs font-medium">ID User (Email)</label>
+          <input
+            type="email"
+            id="login-email"
+            required
+            placeholder="admin.mbo@pln.co.id"
+            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+        <div>
+          <label class="text-slate-300 text-xs font-medium">Password</label>
+          <input
+            type="password"
+            id="login-password"
+            required
+            placeholder="••••••••"
+            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+        <button
+          type="submit"
+          id="btn-login"
+          class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg transition shadow-md mt-2"
+        >
+          Masuk ke Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- KONTEN UTAMA DASHBOARD (TERSEMBUNYI SAMPAI LOGIN BERHASIL)            -->
+  <!-- ===================================================================== -->
+  <div id="halaman-dashboard" class="hidden p-4 md:p-6">
+    <div class="max-w-7xl mx-auto">
+
+      <!-- Header -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full">DSJB • UP3 MUARA BUNGO</span>
+            <span id="user-aktif" class="text-xs text-sky-400 font-medium"></span>
+            <span id="last-sync" class="text-xs text-slate-500">Memuat...</span>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-bold text-white mt-1">Dashboard Monitoring AI & Kontrak 2026</h1>
+        </div>
+
+        <!-- Tombol Aksi Sudut Kanan Atas -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="bukaModalInput()" class="bg-sky-600 hover:bg-sky-500 text-white font-medium px-3.5 py-2 rounded-lg text-sm transition">
+            + Tambah Data
           </button>
 
-          <div id="menu-dropdown-excel" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-40 py-1.5 text-sm">
-            <button onclick="tutupDropdownExcel(); unduhExcelTemplate(true);" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition">
-              <span class="text-sky-400 font-bold">↓</span>
-              <div>
-                <div class="font-medium">Download Template</div>
-                <div class="text-[11px] text-slate-400">Format kosong UP3 MBO (.xlsx)</div>
-              </div>
+          <!-- 1 Dropdown Gabungan: Download Template, Upload Template, Download Excel -->
+          <div class="relative inline-block text-left" id="excel-dropdown-wrapper">
+            <button type="button" onclick="toggleDropdownExcel()" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium px-3.5 py-2 rounded-lg text-sm transition">
+              <span>Template & Excel</span>
+              <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              </svg>
             </button>
 
-            <button onclick="tutupDropdownExcel(); document.getElementById('input-file-template').click();" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 border-t border-slate-800/80 transition">
-              <span class="text-amber-400 font-bold">↑</span>
-              <div>
-                <div class="font-medium">Upload Template</div>
-                <div class="text-[11px] text-slate-400">Impor massal dari Excel (.xlsx)</div>
-              </div>
-            </button>
+            <div id="menu-dropdown-excel" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-40 py-1.5 text-sm">
+              <button onclick="tutupDropdownExcel(); unduhExcelTemplate(true);" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition">
+                <span class="text-sky-400 font-bold">↓</span>
+                <div>
+                  <div class="font-medium">Download Template</div>
+                  <div class="text-[11px] text-slate-400">Format kosong UP3 MBO (.xlsx)</div>
+                </div>
+              </button>
 
-            <button onclick="tutupDropdownExcel(); unduhExcelTemplate(false);" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 border-t border-slate-800/80 transition">
-              <span class="text-emerald-400 font-bold">⤓</span>
-              <div>
-                <div class="font-medium">Download Excel</div>
-                <div class="text-[11px] text-slate-400">Rekap data sesuai template</div>
-              </div>
-            </button>
+              <button onclick="tutupDropdownExcel(); document.getElementById('input-file-template').click();" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 border-t border-slate-800/80 transition">
+                <span class="text-amber-400 font-bold">↑</span>
+                <div>
+                  <div class="font-medium">Upload Template</div>
+                  <div class="text-[11px] text-slate-400">Impor massal dari Excel (.xlsx)</div>
+                </div>
+              </button>
+
+              <button onclick="tutupDropdownExcel(); unduhExcelTemplate(false);" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 border-t border-slate-800/80 transition">
+                <span class="text-emerald-400 font-bold">⤓</span>
+                <div>
+                  <div class="font-medium">Download Excel</div>
+                  <div class="text-[11px] text-slate-400">Rekap data sesuai template</div>
+                </div>
+              </button>
+            </div>
           </div>
+
+          <input type="file" id="input-file-template" accept=".xlsx" class="hidden" onchange="prosesUploadTemplate(event)" />
+
+          <button onclick="muatData()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3.5 py-2 rounded-lg text-sm transition">
+            Refresh
+          </button>
+
+          <button onclick="prosesLogout()" class="bg-rose-900/60 hover:bg-rose-800 border border-rose-700/60 text-rose-200 font-medium px-3 py-2 rounded-lg text-sm transition">
+            Keluar
+          </button>
         </div>
+      </div>
 
-        <!-- Input File Tersembunyi untuk Upload Template -->
-        <input type="file" id="input-file-template" accept=".xlsx" class="hidden" onchange="prosesUploadTemplate(event)" />
+      <!-- Banner Progress Upload Template -->
+      <div id="upload-banner" class="hidden mb-5 bg-sky-950/70 border border-sky-700/60 text-sky-200 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
+        <span id="upload-status-text">Memproses file Excel...</span>
+      </div>
 
-        <button onclick="muatData()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3.5 py-2 rounded-lg text-sm transition">
-          Refresh
+      <!-- Shortcut Filter Cepat -->
+      <div class="flex flex-wrap items-center gap-2 mb-5">
+        <span class="text-xs uppercase tracking-wider text-slate-500 mr-1">Shortcut:</span>
+        <button onclick="setShortcut('ALL')" id="sc-ALL" class="sc-btn bg-emerald-600 text-white text-xs font-medium px-3 py-1.5 rounded-full transition">
+          Semua Paket
+        </button>
+        <button onclick="setShortcut('OUTSTANDING')" id="sc-OUTSTANDING" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
+          Tagihan Belum Terbayar
+        </button>
+        <button onclick="setShortcut('BERKAS')" id="sc-BERKAS" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
+          Pemberkasan / VIP / IPMS
+        </button>
+        <button onclick="setShortcut('ONPROGRESS')" id="sc-ONPROGRESS" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
+          On Progress Fisik
+        </button>
+        <button onclick="setShortcut('PROSES_KONTRAK')" id="sc-PROSES_KONTRAK" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
+          Proses Kontrak
+        </button>
+        <button onclick="resetFilter()" class="text-xs text-rose-400 hover:text-rose-300 ml-auto underline">
+          Reset Semua Filter
         </button>
       </div>
-    </div>
 
-    <!-- Banner Progress Upload Template (Muncul otomatis saat mengunggah file) -->
-    <div id="upload-banner" class="hidden mb-5 bg-sky-950/70 border border-sky-700/60 text-sky-200 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
-      <span id="upload-status-text">Memproses file Excel...</span>
-    </div>
+      <!-- 4 Kartu KPI -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-slate-400 text-xs uppercase tracking-wider">Nilai Kontrak / Amandemen</p>
+          <p id="kpi-kontrak" class="text-xl md:text-2xl font-bold text-white mt-1">Rp 0</p>
+          <p id="kpi-paket" class="text-xs text-slate-400 mt-1">0 Paket Pekerjaan</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-slate-400 text-xs uppercase tracking-wider">Total Tagihan Masuk</p>
+          <p id="kpi-tagihan" class="text-xl md:text-2xl font-bold text-sky-400 mt-1">Rp 0</p>
+          <p id="kpi-persen-tagih" class="text-xs text-slate-400 mt-1">0% dari Nilai Kontrak</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-slate-400 text-xs uppercase tracking-wider">Realisasi Terbayar</p>
+          <p id="kpi-bayar" class="text-xl md:text-2xl font-bold text-emerald-400 mt-1">Rp 0</p>
+          <p id="kpi-persen-bayar" class="text-xs text-slate-400 mt-1">0% dari Tagihan</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-slate-400 text-xs uppercase tracking-wider">Outstanding (Sisa Tagihan)</p>
+          <p id="kpi-outstanding" class="text-xl md:text-2xl font-bold text-amber-400 mt-1">Rp 0</p>
+          <p class="text-xs text-slate-400 mt-1">Tagihan dikurangi Realisasi</p>
+        </div>
+      </div>
 
-    <!-- Shortcut Filter Cepat -->
-    <div class="flex flex-wrap items-center gap-2 mb-5">
-      <span class="text-xs uppercase tracking-wider text-slate-500 mr-1">Shortcut:</span>
-      <button onclick="setShortcut('ALL')" id="sc-ALL" class="sc-btn bg-emerald-600 text-white text-xs font-medium px-3 py-1.5 rounded-full transition">
-        Semua Paket
-      </button>
-      <button onclick="setShortcut('OUTSTANDING')" id="sc-OUTSTANDING" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-        Tagihan Belum Terbayar
-      </button>
-      <button onclick="setShortcut('BERKAS')" id="sc-BERKAS" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-        Pemberkasan / VIP / IPMS
-      </button>
-      <button onclick="setShortcut('ONPROGRESS')" id="sc-ONPROGRESS" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-        On Progress Fisik
-      </button>
-      <button onclick="setShortcut('PROSES_KONTRAK')" id="sc-PROSES_KONTRAK" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-        Proses Kontrak
-      </button>
-      <button onclick="resetFilter()" class="text-xs text-rose-400 hover:text-rose-300 ml-auto underline">
-        Reset Semua Filter
-      </button>
-    </div>
+      <!-- Baris Dropdown & Pencarian -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <input
+            type="text"
+            id="filter-search"
+            oninput="terapkanFilter()"
+            placeholder="Cari uraian, PRK, no kontrak..."
+            class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+          />
+          <select id="filter-program" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="">Semua Program Utama</option>
+            <option value="Pemasaran">Pemasaran</option>
+            <option value="Efisiensi Distribusi">Efisiensi Distribusi</option>
+            <option value="Evakuasi Daya">Evakuasi Daya & Perluasan JTM</option>
+            <option value="Keandalan Distribusi">Keandalan Distribusi</option>
+            <option value="Infrastruktur K3L">Infrastruktur K3L</option>
+            <option value="Sarana Penunjang">Sarana Penunjang Distribusi</option>
+          </select>
+          <select id="filter-jenis" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="">Semua Jenis (Murni/Lanjutan)</option>
+            <option value="MURNI">MURNI</option>
+            <option value="Lanjutan">Lanjutan</option>
+          </select>
+          <select id="filter-proses" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="">Semua Proses Tagihan</option>
+            <option value="Terbayar">Terbayar</option>
+            <option value="Pemberkasan Vendor">Pemberkasan Vendor</option>
+            <option value="On Progress">On Progress</option>
+            <option value="IPMS">IPMS</option>
+            <option value="Proses VIP">Proses VIP</option>
+          </select>
+          <select id="filter-vendor" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="">Semua Vendor</option>
+          </select>
+        </div>
+      </div>
 
-    <!-- 4 Kartu KPI -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <p class="text-slate-400 text-xs uppercase tracking-wider">Nilai Kontrak / Amandemen</p>
-        <p id="kpi-kontrak" class="text-xl md:text-2xl font-bold text-white mt-1">Rp 0</p>
-        <p id="kpi-paket" class="text-xs text-slate-400 mt-1">0 Paket Pekerjaan</p>
-      </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <p class="text-slate-400 text-xs uppercase tracking-wider">Total Tagihan Masuk</p>
-        <p id="kpi-tagihan" class="text-xl md:text-2xl font-bold text-sky-400 mt-1">Rp 0</p>
-        <p id="kpi-persen-tagih" class="text-xs text-slate-400 mt-1">0% dari Nilai Kontrak</p>
-      </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <p class="text-slate-400 text-xs uppercase tracking-wider">Realisasi Terbayar</p>
-        <p id="kpi-bayar" class="text-xl md:text-2xl font-bold text-emerald-400 mt-1">Rp 0</p>
-        <p id="kpi-persen-bayar" class="text-xs text-slate-400 mt-1">0% dari Tagihan</p>
-      </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <p class="text-slate-400 text-xs uppercase tracking-wider">Outstanding (Sisa Tagihan)</p>
-        <p id="kpi-outstanding" class="text-xl md:text-2xl font-bold text-amber-400 mt-1">Rp 0</p>
-        <p class="text-xs text-slate-400 mt-1">Tagihan dikurangi Realisasi</p>
-      </div>
-    </div>
-
-    <!-- Baris Dropdown & Pencarian -->
-    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5">
-      <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-        <input
-          type="text"
-          id="filter-search"
-          oninput="terapkanFilter()"
-          placeholder="Cari uraian, PRK, no kontrak..."
-          class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-        />
-        <select id="filter-program" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-          <option value="">Semua Program Utama</option>
-          <option value="Pemasaran">Pemasaran</option>
-          <option value="Efisiensi Distribusi">Efisiensi Distribusi</option>
-          <option value="Evakuasi Daya">Evakuasi Daya & Perluasan JTM</option>
-          <option value="Keandalan Distribusi">Keandalan Distribusi</option>
-          <option value="Infrastruktur K3L">Infrastruktur K3L</option>
-          <option value="Sarana Penunjang">Sarana Penunjang Distribusi</option>
-        </select>
-        <select id="filter-jenis" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-          <option value="">Semua Jenis (Murni/Lanjutan)</option>
-          <option value="MURNI">MURNI</option>
-          <option value="Lanjutan">Lanjutan</option>
-        </select>
-        <select id="filter-proses" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-          <option value="">Semua Proses Tagihan</option>
-          <option value="Terbayar">Terbayar</option>
-          <option value="Pemberkasan Vendor">Pemberkasan Vendor</option>
-          <option value="On Progress">On Progress</option>
-          <option value="IPMS">IPMS</option>
-          <option value="Proses VIP">Proses VIP</option>
-        </select>
-        <select id="filter-vendor" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-          <option value="">Semua Vendor</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Tabel Utama (Rasio & Proporsi Semula) -->
-    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-800/80 text-slate-300 text-xs uppercase tracking-wider">
-              <th class="p-3.5">Program & Jenis</th>
-              <th class="p-3.5">Uraian Pekerjaan</th>
-              <th class="p-3.5">Vendor</th>
-              <th class="p-3.5 text-right">Nilai Kontrak</th>
-              <th class="p-3.5 text-center">Fisik</th>
-              <th class="p-3.5 text-right">Realisasi Bayar</th>
-              <th class="p-3.5">Status Proses</th>
-              <th class="p-3.5 text-center">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tabel-body" class="divide-y divide-slate-800 text-sm">
-            <tr><td colspan="8" class="p-8 text-center text-slate-500">Memuat data dari Supabase...</td></tr>
-          </tbody>
-        </table>
+      <!-- Tabel Utama -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-800/80 text-slate-300 text-xs uppercase tracking-wider">
+                <th class="p-3.5">Program & Jenis</th>
+                <th class="p-3.5">Uraian Pekerjaan</th>
+                <th class="p-3.5">Vendor</th>
+                <th class="p-3.5 text-right">Nilai Kontrak</th>
+                <th class="p-3.5 text-center">Fisik</th>
+                <th class="p-3.5 text-right">Realisasi Bayar</th>
+                <th class="p-3.5">Status Proses</th>
+                <th class="p-3.5 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tabel-body" class="divide-y divide-slate-800 text-sm">
+              <tr><td colspan="8" class="p-8 text-center text-slate-500">Memuat data dari Supabase...</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -291,7 +348,7 @@
 
   <script>
     const SUPABASE_URL = 'https://zhorrsjhbdfegjqglicr.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpob3Jyc2poYmRmZWdqcWdsaWNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3ODk5MjAsImV4cCI6MjExMjM2NTkyMH0.R6KHEWBfRwMyC03UuqViUtbB0WfWdMTDt5rRfNiJ-Yg';
+    const SUPABASE_ANON_KEY = 'PASTE_LEGACY_ANON_KEY_EYJ_ANDA_DISINI';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let dataAsli = [];
@@ -300,7 +357,68 @@
 
     const formatRp = (angka) => 'Rp ' + (Number(angka) || 0).toLocaleString('id-ID');
 
-    // Dropdown Excel Kontrol
+    // =========================================================================
+    // KONTROL AUTENTIKASI (LOGIN / LOGOUT / CEK SESI)
+    // =========================================================================
+    async function cekSesiLogin() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session && session.user) {
+        tampilkanDashboard(session.user);
+      } else {
+        tampilkanLogin();
+      }
+    }
+
+    function tampilkanLogin() {
+      document.getElementById('halaman-login').classList.remove('hidden');
+      document.getElementById('halaman-dashboard').classList.add('hidden');
+    }
+
+    function tampilkanDashboard(user) {
+      document.getElementById('halaman-login').classList.add('hidden');
+      document.getElementById('halaman-dashboard').classList.remove('hidden');
+      document.getElementById('user-aktif').textContent = `• ${user.email}`;
+      muatData();
+    }
+
+    async function prosesLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+      const btn = document.getElementById('btn-login');
+
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa kredensial...';
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = 'Masuk ke Dashboard';
+
+      if (error) {
+        errBox.textContent = 'Login gagal: ID User atau Password salah (' + error.message + ')';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (data.user) {
+        tampilkanDashboard(data.user);
+      }
+    }
+
+    async function prosesLogout() {
+      await db.auth.signOut();
+      dataAsli = [];
+      dataTampil = [];
+      document.getElementById('login-password').value = '';
+      tampilkanLogin();
+    }
+
+    // =========================================================================
+    // DROPDOWN EXCEL & FUNGSI DASHBOARD
+    // =========================================================================
     function toggleDropdownExcel() {
       document.getElementById('menu-dropdown-excel').classList.toggle('hidden');
     }
@@ -506,7 +624,6 @@
       muatData();
     }
 
-    // Upload Template Excel (.xlsx) -> Langsung Impor Massal ke Supabase
     function bersihkanAngka(val) {
       if (typeof val === 'number') return val;
       if (val && typeof val === 'object' && val.result !== undefined) return Number(val.result) || 0;
@@ -544,7 +661,7 @@
         const rowsToInsert = [];
 
         ws.eachRow((row, rowNumber) => {
-          if (rowNumber <= 3) return; // Lewati 3 baris header template
+          if (rowNumber <= 3) return;
           const uraian = String(row.getCell(11).text || '').trim();
           const noPrk = String(row.getCell(4).text || '').trim();
           if (!uraian && !noPrk) return;
@@ -583,7 +700,6 @@
 
         statusText.textContent = `Mengunggah ${rowsToInsert.length} paket pekerjaan ke Supabase...`;
 
-        // Kirim per batch 100 baris agar stabil
         for (let i = 0; i < rowsToInsert.length; i += 100) {
           const batch = rowsToInsert.slice(i, i + 100);
           const { error } = await db.from('monitoring_ai_mbo').insert(batch);
@@ -600,7 +716,6 @@
       }
     }
 
-    // Export Excel (.xlsx) Sama Persis dengan Format Sheet 'UP3 MBO'
     async function unduhExcelTemplate(hanyaTemplateKosong = false) {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('UP3 MBO', {
@@ -765,7 +880,8 @@
       link.click();
     }
 
-    muatData();
+    // Jalankan pengecekan login saat halaman pertama kali dibuka
+    cekSesiLogin();
   </script>
 </body>
 </html>
