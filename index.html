@@ -3,892 +3,587 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monitoring AI 2026 - UP3 Muara Bungo</title>
+  <title>Monitoring VIP & Centralized Payment 2026 - UP3 Muara Bungo</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body class="bg-black text-slate-100 min-h-screen font-sans antialiased">
 
   <!-- POP-UP LOGIN OVERLAY -->
-  <div id="modal-login" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+  <div id="modal-login" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
       <div class="text-center mb-5">
-        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
-          DSJB • UP3 MUARA BUNGO
+        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold px-3 py-1 rounded-full">
+          DSJB • 14MBO - UP3 MUARA BUNGO
         </span>
-        <h2 class="text-xl font-bold text-white mt-2.5">Akses Dashboard AI 2026</h2>
-        <p class="text-xs text-slate-400 mt-1">Masukkan Username dan Password untuk membuka data.</p>
+        <h2 class="text-xl font-bold text-white mt-3">Portal Monitoring VIP 2026</h2>
+        <p class="text-xs text-zinc-400 mt-1">Login Manajemen & Vendor Centralized Payment</p>
       </div>
 
       <div id="login-error" class="hidden mb-4 bg-rose-950/90 border border-rose-700/70 text-rose-200 text-xs px-3 py-2 rounded-lg text-center"></div>
 
       <form onsubmit="prosesLogin(event)" class="space-y-3.5 text-sm">
         <div>
-          <label class="text-slate-300 text-xs font-medium">Username</label>
-          <input
-            type="text"
-            id="login-username"
-            required
-            autocomplete="username"
-            placeholder="Ketik username Anda"
-            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500"
-          />
+          <label class="text-zinc-300 text-xs font-medium">Username</label>
+          <input type="text" id="login-username" required autocomplete="username" placeholder="Ketik username Anda" class="w-full bg-black border border-zinc-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500" />
         </div>
         <div>
-          <label class="text-slate-300 text-xs font-medium">Password</label>
-          <input
-            type="password"
-            id="login-password"
-            required
-            autocomplete="current-password"
-            placeholder="••••••••"
-            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500"
-          />
+          <label class="text-zinc-300 text-xs font-medium">Password</label>
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-black border border-zinc-800 rounded-lg px-3.5 py-2.5 text-white mt-1 focus:outline-none focus:border-emerald-500" />
         </div>
-        <button
-          type="submit"
-          id="btn-login"
-          class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg transition shadow-lg mt-2"
-        >
-          Masuk
+        <button type="submit" id="btn-login" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg transition shadow-lg mt-2">
+          Masuk ke Sistem
         </button>
       </form>
     </div>
   </div>
 
-  <!-- KONTEN UTAMA DASHBOARD -->
-  <div id="konten-dashboard" class="p-4 md:p-6 blur-sm pointer-events-none select-none transition duration-300">
-    <div class="max-w-7xl mx-auto">
+  <!-- LAYOUT UTAMA (SIDEBAR KIRI + KONTEN KANAN TEMA HITAM) -->
+  <div id="app-shell" class="flex min-h-screen blur-sm pointer-events-none select-none transition duration-300">
 
-      <!-- Header -->
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full">DSJB • UP3 MUARA BUNGO</span>
-            <span id="user-aktif" class="text-xs text-sky-400 font-semibold"></span>
-            <span id="last-sync" class="text-xs text-slate-500">Menunggu login...</span>
+    <!-- SIDEBAR KIRI -->
+    <aside class="w-64 bg-zinc-950 border-r border-zinc-900 flex flex-col justify-between shrink-0">
+      <div>
+        <div class="h-16 px-4 border-b border-zinc-900 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-sky-600 flex items-center justify-center font-extrabold text-black text-xs">
+            VIP
           </div>
-          <h1 class="text-2xl md:text-3xl font-bold text-white mt-1">Dashboard Monitoring AI & Kontrak 2026</h1>
+          <div>
+            <div class="text-sm font-bold text-white leading-tight">MON-VIP 2026</div>
+            <div class="text-[10px] text-emerald-400 font-medium">14MBO • UP3 MUARA BUNGO</div>
+          </div>
         </div>
 
-        <!-- Tombol Aksi Sudut Kanan Atas -->
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="bukaModalInput()" class="bg-sky-600 hover:bg-sky-500 text-white font-medium px-3.5 py-2 rounded-lg text-sm transition">
-            + Tambah Data
+        <nav class="p-3 space-y-1 text-xs font-medium">
+          <button onclick="bukaHalaman('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-emerald-600/15 text-emerald-400 border border-emerald-500/30 transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <span>DASHBOARD</span>
           </button>
 
-          <!-- 1 Dropdown Gabungan: Download Template, Upload Template, Download Excel -->
-          <div class="relative inline-block text-left" id="excel-dropdown-wrapper">
-            <button type="button" onclick="toggleDropdownExcel()" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium px-3.5 py-2 rounded-lg text-sm transition">
-              <span>Template & Excel</span>
-              <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
+          <div>
+            <button onclick="toggleSubmenuProgram()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-zinc-300 hover:bg-zinc-900 transition">
+              <div class="flex items-center gap-3">
+                <svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span>PROGRAM & TRANSAKSI</span>
+              </div>
+              <svg id="icon-chevron-prog" class="w-3.5 h-3.5 text-zinc-500 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
+            <div id="submenu-program" class="pl-7 pr-2 py-1 space-y-1">
+              <button onclick="pilihProgramSidebar('', this)" class="prog-sub w-full text-left px-2.5 py-1.5 rounded text-[11px] text-emerald-400 bg-zinc-900/80">Semua Transaksi VIP</button>
+              <button onclick="pilihProgramSidebar('Investasi', this)" class="prog-sub w-full text-left px-2.5 py-1.5 rounded text-[11px] text-zinc-400 hover:text-white hover:bg-zinc-900">• Investasi (AI)</button>
+              <button onclick="pilihProgramSidebar('Tagihan Operasional', this)" class="prog-sub w-full text-left px-2.5 py-1.5 rounded text-[11px] text-zinc-400 hover:text-white hover:bg-zinc-900">• Tagihan Operasional</button>
+              <button onclick="pilihProgramSidebar('Tagihan Umum', this)" class="prog-sub w-full text-left px-2.5 py-1.5 rounded text-[11px] text-zinc-400 hover:text-white hover:bg-zinc-900">• Tagihan Umum</button>
+              <button onclick="pilihProgramSidebar('Kas Kecil', this)" class="prog-sub w-full text-left px-2.5 py-1.5 rounded text-[11px] text-zinc-400 hover:text-white hover:bg-zinc-900">• Kas Kecil (UP/UL/PJ)</button>
+              <button onclick="pilihProgramSidebar('Restitusi Pelanggan', this)" class="prog-sub w-full text-left px-2.5 py-1.5 rounded text-[11px] text-zinc-400 hover:text-white hover:bg-zinc-900">• Restitusi Pelanggan</button>
+            </div>
+          </div>
 
-            <div id="menu-dropdown-excel" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-40 py-1.5 text-sm">
-              <button onclick="tutupDropdownExcel(); unduhExcelTemplate(true);" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition">
-                <span class="text-sky-400 font-bold">↓</span>
-                <div>
-                  <div class="font-medium">Download Template</div>
-                  <div class="text-[11px] text-slate-400">Format kosong UP3 MBO (.xlsx)</div>
-                </div>
-              </button>
+          <button onclick="bukaHalaman('logsheet')" id="nav-logsheet" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-zinc-300 hover:bg-zinc-900 transition">
+            <div class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              <span>LOGSHEET EDIT</span>
+            </div>
+            <span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">EDIT</span>
+          </button>
 
-              <button onclick="tutupDropdownExcel(); document.getElementById('input-file-template').click();" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 border-t border-slate-800/80 transition">
-                <span class="text-amber-400 font-bold">↑</span>
-                <div>
-                  <div class="font-medium">Upload Template</div>
-                  <div class="text-[11px] text-slate-400">Impor massal dari Excel (.xlsx)</div>
-                </div>
-              </button>
+          <button onclick="bukaHalaman('template')" id="nav-template" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-zinc-300 hover:bg-zinc-900 transition">
+            <svg class="w-4 h-4 shrink-0 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            <span>TEMPLATE VIP & HISTORIS</span>
+          </button>
 
-              <button onclick="tutupDropdownExcel(); unduhExcelTemplate(false);" class="w-full text-left px-4 py-2.5 text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 border-t border-slate-800/80 transition">
-                <span class="text-emerald-400 font-bold">⤓</span>
+          <button onclick="bukaHalaman('bpm')" id="nav-bpm" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-zinc-300 hover:bg-zinc-900 transition">
+            <svg class="w-4 h-4 shrink-0 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>BPM & PANDUAN VIP</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-zinc-900">
+        <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] uppercase tracking-wider text-zinc-500">Mode Akses</span>
+            <span id="badge-role" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">MANAJEMEN</span>
+          </div>
+          <div id="sidebar-username" class="text-xs font-semibold text-white mt-1 truncate">-</div>
+          <div id="sidebar-vendor-info" class="text-[11px] text-zinc-400 truncate">Semua Data UP3 MBO</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- AREA UTAMA KANAN -->
+    <div class="flex-1 flex flex-col min-w-0 bg-black">
+
+      <!-- TOP BAR -->
+      <header class="h-16 bg-zinc-950 border-b border-zinc-900 px-4 md:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5 text-xs">
+          <span class="text-sky-400 font-medium">Home</span>
+          <span class="text-zinc-600">/</span>
+          <span id="breadcrumb-aktif" class="text-zinc-300 font-medium">Dashboard</span>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span id="clock-realtime" class="hidden sm:inline text-xs font-mono text-zinc-400 mr-1"></span>
+
+          <button onclick="bukaHalaman('bpm')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <span>?</span>
+            <span>USER GUIDE</span>
+          </button>
+
+          <button onclick="muatSemuaData()" title="Refresh Data" class="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+
+          <!-- Ikon Kecil Log Out Akun -->
+          <button onclick="prosesLogout()" title="Log Out Akun" class="p-2 rounded-lg bg-zinc-900 hover:bg-rose-950 border border-zinc-800 hover:border-rose-700 text-zinc-400 hover:text-rose-400 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- KONTEN DINAMIS -->
+      <main class="p-4 md:p-6 space-y-5 flex-1">
+
+        <!-- HALAMAN 1: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-5">
+          <div class="border-b border-zinc-800 flex items-center justify-between">
+            <div class="inline-block bg-sky-600 text-white text-xs font-semibold px-4 py-2 rounded-t-lg">
+              LATEST INFO • MONITORING VENDOR INVOICING PORTAL (VIP)
+            </div>
+            <div id="sync-status" class="text-[11px] text-zinc-500 pb-1">Menunggu sinkronisasi...</div>
+          </div>
+
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 flex flex-col lg:flex-row lg:items-center gap-3">
+            <div class="flex items-center gap-2 text-xs text-zinc-400 shrink-0">
+              <span class="font-semibold text-zinc-300">Site :</span>
+              <span class="bg-zinc-900 border border-zinc-700 text-emerald-400 font-mono px-2.5 py-1.5 rounded-lg">14MBO - UP3 MUARA BUNGO</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+              <select id="dash-filter-vendor" onchange="terapkanFilter()" class="bg-black border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-sky-500">
+                <option value="">Semua Vendor Pelaksana</option>
+              </select>
+
+              <select id="dash-filter-status" onchange="terapkanFilter()" class="bg-black border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-sky-500">
+                <option value="">Semua Latest Submission Status</option>
+                <option value="Pembayaran Lunas">Pembayaran Lunas</option>
+                <option value="Settlement Berhasil Diposting">Settlement Berhasil Diposting</option>
+                <option value="Tagihan sudah Diverifikasi di Keuangan Pusat">Diverifikasi Keuangan Pusat</option>
+                <option value="Rekomendasi Pembayaran Sudah Disetujui">Rekomendasi Pembayaran Disetujui</option>
+                <option value="Persetujuan User Sudah Disetujui">Persetujuan User Sudah Disetujui</option>
+                <option value="Persetujuan User Sudah Diverifikasi">Persetujuan User Sudah Diverifikasi</option>
+                <option value="Dokumen Tagihan Sudah Disubmit">Dokumen Tagihan Sudah Disubmit</option>
+                <option value="Persetujuan User Sedang Didraf">Persetujuan User Sedang Didraf</option>
+                <option value="Persetujuan User Perlu Diperiksa Kembali">Perlu Diperiksa Kembali (Revisi)</option>
+              </select>
+
+              <input type="text" id="dash-filter-search" oninput="terapkanFilter()" placeholder="Cari Submission No / Invoice / Kontrak / Uraian..." class="bg-black border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500" />
+            </div>
+
+            <button onclick="terapkanFilter()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shrink-0 transition">
+              Search
+            </button>
+          </div>
+
+          <!-- 4 KARTU KPI WARNA TEGAS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div onclick="filterKartu('LUNAS')" class="cursor-pointer bg-emerald-600/90 hover:bg-emerald-600 border border-emerald-400/40 rounded-xl p-5 text-white shadow-lg transition">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-bold">Pembayaran Lunas</span>
+                <span class="text-lg">⚡</span>
+              </div>
+              <div class="flex items-baseline justify-between mt-4">
                 <div>
-                  <div class="font-medium">Download Excel</div>
-                  <div class="text-[11px] text-slate-400">Rekap data sesuai template</div>
+                  <div id="card-lunas-rp" class="text-lg font-extrabold">Rp 0</div>
+                  <div id="card-lunas-pkt" class="text-[11px] uppercase tracking-wider text-emerald-100 mt-1">0 SUBMISSION LUNAS</div>
                 </div>
+                <div class="text-right">
+                  <div id="card-lunas-pct" class="text-2xl font-extrabold">0%</div>
+                  <div class="text-[11px] uppercase text-emerald-100 mt-1">TERBAYAR</div>
+                </div>
+              </div>
+              <div class="w-full bg-emerald-950/60 h-1.5 rounded-full mt-4 overflow-hidden">
+                <div id="bar-lunas" class="bg-white h-1.5 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div onclick="filterKartu('PROSES')" class="cursor-pointer bg-amber-500/90 hover:bg-amber-500 border border-amber-300/40 rounded-xl p-5 text-zinc-950 shadow-lg transition">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-bold">Verifikasi VIP & Pusat</span>
+                <span class="text-lg">⚡</span>
+              </div>
+              <div class="flex items-baseline justify-between mt-4">
+                <div>
+                  <div id="card-proses-rp" class="text-lg font-extrabold">Rp 0</div>
+                  <div id="card-proses-pkt" class="text-[11px] uppercase tracking-wider font-semibold text-amber-950 mt-1">0 BERKAS DIPROSES</div>
+                </div>
+                <div class="text-right">
+                  <div id="card-proses-pct" class="text-2xl font-extrabold">0%</div>
+                  <div class="text-[11px] uppercase font-semibold text-amber-950 mt-1">ON PROCESS</div>
+                </div>
+              </div>
+              <div class="w-full bg-amber-950/30 h-1.5 rounded-full mt-4 overflow-hidden">
+                <div id="bar-proses" class="bg-zinc-950 h-1.5 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div onclick="filterKartu('ALL')" class="cursor-pointer bg-sky-500/90 hover:bg-sky-500 border border-sky-300/40 rounded-xl p-5 text-white shadow-lg transition">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-bold">Total Tagihan VIP</span>
+                <span class="text-lg">⚡</span>
+              </div>
+              <div class="text-[11px] uppercase text-sky-100 mt-1">JUMLAH TAGIHAN SESUDAH PPN</div>
+              <div class="flex items-baseline justify-between mt-2">
+                <div>
+                  <div id="card-total-rp" class="text-lg font-extrabold">Rp 0</div>
+                  <div id="card-total-pkt" class="text-[11px] uppercase text-sky-100 mt-1">0 SUBMISSION</div>
+                </div>
+                <div class="text-right">
+                  <div id="card-tax-pct" class="text-2xl font-extrabold">0%</div>
+                  <div class="text-[11px] uppercase text-sky-100 mt-1">PAJAK VALID</div>
+                </div>
+              </div>
+              <div class="w-full bg-sky-950/50 h-1.5 rounded-full mt-4 overflow-hidden">
+                <div id="bar-tax" class="bg-white h-1.5 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div onclick="filterKartu('REVISI')" class="cursor-pointer bg-rose-600/90 hover:bg-rose-600 border border-rose-400/40 rounded-xl p-5 text-white shadow-lg transition">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-bold">Perlu Revisi / Reject</span>
+                <span class="text-lg">⚠️</span>
+              </div>
+              <div class="text-center my-3">
+                <div id="card-revisi-pkt" class="text-3xl font-extrabold">0</div>
+                <div id="card-revisi-rp" class="text-xs font-mono text-rose-100 mt-1">Rp 0 Perlu Tindak Lanjut</div>
+              </div>
+              <div class="text-[11px] text-center text-rose-100">Klik untuk buka daftar revisi di Logsheet</div>
+            </div>
+          </div>
+
+          <!-- 2 PANEL BAWAH -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-5">
+              <div class="mb-4">
+                <span class="bg-rose-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded">SEBARAN STATUS BPM VIP</span>
+                <h3 class="text-sm font-semibold text-zinc-200 mt-1.5">Jumlah Pengajuan Berdasarkan Tahap Proses VIP</h3>
+              </div>
+              <div class="h-64">
+                <canvas id="chart-vip-status"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <span class="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded">MONITORING PER VENDOR</span>
+                  <h3 class="text-sm font-semibold text-zinc-200 mt-1.5">Progress Pelunasan & Pemberkasan per Vendor</h3>
+                </div>
+                <button onclick="bukaHalaman('logsheet')" class="text-xs text-sky-400 hover:underline">Logsheet Edit →</button>
+              </div>
+              <div id="vendor-progress-list" class="space-y-3 max-h-64 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HALAMAN 2: LOGSHEET EDIT -->
+        <section id="view-logsheet" class="hidden space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+            <div>
+              <h2 class="text-lg font-bold text-white">Logsheet Edit Monitoring VIP</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Edit status pemberkasan, hardcopy, pajak, nomor invoice, dan progres BPM sesuai hak akses akun.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="log-search" oninput="renderTabelLogsheet()" placeholder="Cari Submission / Vendor / Kontrak / Uraian..." class="bg-black border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+              <button id="btn-tambah-sub" onclick="bukaModalTambah()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition">
+                + Tambah Pengajuan VIP
               </button>
             </div>
           </div>
 
-          <input type="file" id="input-file-template" accept=".xlsx" class="hidden" onchange="prosesUploadTemplate(event)" />
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-zinc-900 text-zinc-300 uppercase tracking-wider border-b border-zinc-800">
+                    <th class="p-3">Submission No & Tgl</th>
+                    <th class="p-3">Jenis & Vendor</th>
+                    <th class="p-3">Uraian Pekerjaan & Kontrak</th>
+                    <th class="p-3 text-right">Tagihan (PPN)</th>
+                    <th class="p-3">Latest Submission Status</th>
+                    <th class="p-3">Hardcopy & Pajak</th>
+                    <th class="p-3">Status Pemberkasan</th>
+                    <th class="p-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-logsheet" class="divide-y divide-zinc-900"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
 
-          <button onclick="muatData()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3.5 py-2 rounded-lg text-sm transition">
-            Refresh
-          </button>
+        <!-- HALAMAN 3: TEMPLATE VIP & HISTORIS UPLOAD -->
+        <section id="view-template" class="hidden space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between">
+              <div>
+                <span class="text-[11px] font-semibold text-sky-400 bg-sky-500/10 px-2.5 py-0.5 rounded">TEMPLATE VIP</span>
+                <h3 class="text-base font-bold text-white mt-2">Download Template VIP</h3>
+                <p class="text-xs text-zinc-400 mt-1">Unduh template Excel 20 kolom persis header <span class="text-zinc-200 font-mono">TEMPLATE VIP.xlsx</span>.</p>
+              </div>
+              <button onclick="unduhExcelVip(true)" class="mt-4 w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-sky-400 font-semibold py-2 rounded-lg text-xs transition">
+                ↓ Download Template VIP (.xlsx)
+              </button>
+            </div>
 
-          <!-- Ikon Kecil Log Out Akun -->
-          <button
-            onclick="prosesLogout()"
-            title="Log Out Akun"
-            aria-label="Log Out Akun"
-            class="p-2 rounded-lg bg-slate-900 hover:bg-rose-950 border border-slate-800 hover:border-rose-700/70 text-slate-400 hover:text-rose-400 transition"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-          </button>
-        </div>
-      </div>
+            <div id="box-upload-template" class="bg-zinc-950 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between">
+              <div>
+                <span class="text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded">IMPOR / SYNC VIP</span>
+                <h3 class="text-base font-bold text-white mt-2">Upload Data MON VIP (.xlsx)</h3>
+                <p class="text-xs text-zinc-400 mt-1">Unggah langsung file hasil export VIP; otomatis memperbarui data berdasarkan <span class="text-zinc-200 font-mono">Submission Number</span>.</p>
+              </div>
+              <input type="file" id="input-file-excel" accept=".xlsx" class="hidden" onchange="prosesUploadVip(event)" />
+              <button onclick="document.getElementById('input-file-excel').click()" class="mt-4 w-full bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2 rounded-lg text-xs transition">
+                ↑ Pilih & Upload TEMPLATE VIP (.xlsx)
+              </button>
+            </div>
 
-      <!-- Banner Progress Upload Template -->
-      <div id="upload-banner" class="hidden mb-5 bg-sky-950/70 border border-sky-700/60 text-sky-200 px-4 py-3 rounded-xl text-sm flex items-center justify-between">
-        <span id="upload-status-text">Memproses file Excel...</span>
-      </div>
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between">
+              <div>
+                <span class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded">EXPORT REKAP</span>
+                <h3 class="text-base font-bold text-white mt-2">Download Rekap MON VIP</h3>
+                <p class="text-xs text-zinc-400 mt-1">Ekspor seluruh data VIP terbaru beserta hasil pembaruan logsheet ke file Excel.</p>
+              </div>
+              <button onclick="unduhExcelVip(false)" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-lg text-xs transition">
+                ⤓ Download Rekap VIP (.xlsx)
+              </button>
+            </div>
+          </div>
 
-      <!-- Shortcut Filter Cepat -->
-      <div class="flex flex-wrap items-center gap-2 mb-5">
-        <span class="text-xs uppercase tracking-wider text-slate-500 mr-1">Shortcut:</span>
-        <button onclick="setShortcut('ALL')" id="sc-ALL" class="sc-btn bg-emerald-600 text-white text-xs font-medium px-3 py-1.5 rounded-full transition">
-          Semua Paket
-        </button>
-        <button onclick="setShortcut('OUTSTANDING')" id="sc-OUTSTANDING" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-          Tagihan Belum Terbayar
-        </button>
-        <button onclick="setShortcut('BERKAS')" id="sc-BERKAS" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-          Pemberkasan / VIP / IPMS
-        </button>
-        <button onclick="setShortcut('ONPROGRESS')" id="sc-ONPROGRESS" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-          On Progress Fisik
-        </button>
-        <button onclick="setShortcut('PROSES_KONTRAK')" id="sc-PROSES_KONTRAK" class="sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition">
-          Proses Kontrak
-        </button>
-        <button onclick="resetFilter()" class="text-xs text-rose-400 hover:text-rose-300 ml-auto underline">
-          Reset Semua Filter
-        </button>
-      </div>
+          <div id="upload-banner" class="hidden bg-sky-950/80 border border-sky-700 text-sky-200 px-4 py-3 rounded-xl text-xs"></div>
 
-      <!-- 4 Kartu KPI -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-slate-400 text-xs uppercase tracking-wider">Nilai Kontrak / Amandemen</p>
-          <p id="kpi-kontrak" class="text-xl md:text-2xl font-bold text-white mt-1">Rp 0</p>
-          <p id="kpi-paket" class="text-xs text-slate-400 mt-1">0 Paket Pekerjaan</p>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-slate-400 text-xs uppercase tracking-wider">Total Tagihan Masuk</p>
-          <p id="kpi-tagihan" class="text-xl md:text-2xl font-bold text-sky-400 mt-1">Rp 0</p>
-          <p id="kpi-persen-tagih" class="text-xs text-slate-400 mt-1">0% dari Nilai Kontrak</p>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-slate-400 text-xs uppercase tracking-wider">Realisasi Terbayar</p>
-          <p id="kpi-bayar" class="text-xl md:text-2xl font-bold text-emerald-400 mt-1">Rp 0</p>
-          <p id="kpi-persen-bayar" class="text-xs text-slate-400 mt-1">0% dari Tagihan</p>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-slate-400 text-xs uppercase tracking-wider">Outstanding (Sisa Tagihan)</p>
-          <p id="kpi-outstanding" class="text-xl md:text-2xl font-bold text-amber-400 mt-1">Rp 0</p>
-          <p class="text-xs text-slate-400 mt-1">Tagihan dikurangi Realisasi</p>
-        </div>
-      </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-white">Historis Data yang Di-upload</h3>
+                <p class="text-xs text-zinc-400">Catatan riwayat unggahan file Excel MON VIP ke Supabase</p>
+              </div>
+              <button onclick="muatHistorisUpload()" class="text-xs text-sky-400 hover:underline">Refresh Log</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-zinc-900 text-zinc-300 uppercase">
+                    <th class="p-3">Waktu Upload</th>
+                    <th class="p-3">Nama File</th>
+                    <th class="p-3 text-center">Jumlah Baris</th>
+                    <th class="p-3">Diupload Oleh</th>
+                    <th class="p-3">Role</th>
+                    <th class="p-3">Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-historis" class="divide-y divide-zinc-900">
+                  <tr><td colspan="6" class="p-6 text-center text-zinc-500">Memuat riwayat upload...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
 
-      <!-- Baris Dropdown & Pencarian -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-5">
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-          <input
-            type="text"
-            id="filter-search"
-            oninput="terapkanFilter()"
-            placeholder="Cari uraian, PRK, no kontrak..."
-            class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-          />
-          <select id="filter-program" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-            <option value="">Semua Program Utama</option>
-            <option value="Pemasaran">Pemasaran</option>
-            <option value="Efisiensi Distribusi">Efisiensi Distribusi</option>
-            <option value="Evakuasi Daya">Evakuasi Daya & Perluasan JTM</option>
-            <option value="Keandalan Distribusi">Keandalan Distribusi</option>
-            <option value="Infrastruktur K3L">Infrastruktur K3L</option>
-            <option value="Sarana Penunjang">Sarana Penunjang Distribusi</option>
-          </select>
-          <select id="filter-jenis" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-            <option value="">Semua Jenis (Murni/Lanjutan)</option>
-            <option value="MURNI">MURNI</option>
-            <option value="Lanjutan">Lanjutan</option>
-          </select>
-          <select id="filter-proses" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-            <option value="">Semua Proses Tagihan</option>
-            <option value="Terbayar">Terbayar</option>
-            <option value="Pemberkasan Vendor">Pemberkasan Vendor</option>
-            <option value="On Progress">On Progress</option>
-            <option value="IPMS">IPMS</option>
-            <option value="Proses VIP">Proses VIP</option>
-          </select>
-          <select id="filter-vendor" onchange="terapkanFilter()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-            <option value="">Semua Vendor</option>
-          </select>
-        </div>
-      </div>
+        <!-- HALAMAN 4: BPM & PANDUAN VIP -->
+        <section id="view-bpm" class="hidden space-y-5">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-5">
+            <h2 class="text-lg font-bold text-white">Alur & SLA Business Process Model (BPM) Centralized Payment</h2>
+            <p class="text-xs text-zinc-400 mt-1">Acuan BPM-4C21-01-01.02 (PO) & BPM-4C21-02-01.02 (Non-PO) • Total SLA Normal: 6–9 Hari Kerja + TOP</p>
 
-      <!-- Tabel Utama -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-800/80 text-slate-300 text-xs uppercase tracking-wider">
-                <th class="p-3.5">Program & Jenis</th>
-                <th class="p-3.5">Uraian Pekerjaan</th>
-                <th class="p-3.5">Vendor</th>
-                <th class="p-3.5 text-right">Nilai Kontrak</th>
-                <th class="p-3.5 text-center">Fisik</th>
-                <th class="p-3.5 text-right">Realisasi Bayar</th>
-                <th class="p-3.5">Status Proses</th>
-                <th class="p-3.5 text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="tabel-body" class="divide-y divide-slate-800 text-sm">
-              <tr><td colspan="8" class="p-8 text-center text-slate-500">Silakan login terlebih dahulu...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mt-5 text-xs">
+              <div class="bg-black border border-zinc-800 rounded-xl p-4">
+                <span class="text-emerald-400 font-bold">TAHAP 1 • VENDOR</span>
+                <h4 class="font-bold text-white mt-1">Upload VIP & Kirim Hardcopy</h4>
+                <p class="text-zinc-400 mt-2">Vendor mengunggah softcopy ke VIP (Invoice, Faktur Pajak bulan sama, BAPP/BASTP) dan menyerahkan hardcopy ke User.</p>
+              </div>
+              <div class="bg-black border border-zinc-800 rounded-xl p-4">
+                <span class="text-sky-400 font-bold">TAHAP 2 • SLA 3 HARI</span>
+                <h4 class="font-bold text-white mt-1">User & Penerbitan SPTJP</h4>
+                <p class="text-zinc-400 mt-2">Validasi oleh Payment Approval Maker → Checker (SRM/AMN) → Approver (GM/SRM/MUP3) hingga terbit SPTJP.</p>
+              </div>
+              <div class="bg-black border border-zinc-800 rounded-xl p-4">
+                <span class="text-amber-400 font-bold">TAHAP 3 • SLA 1 HARI</span>
+                <h4 class="font-bold text-white mt-1">Tax Administrator</h4>
+                <p class="text-zinc-400 mt-2">Verifikasi paralel validitas Faktur Pajak, kesesuaian NPWP, dan penetapan kode PPN/PPh.</p>
+              </div>
+              <div class="bg-black border border-zinc-800 rounded-xl p-4">
+                <span class="text-purple-400 font-bold">TAHAP 4 • SLA 2 HARI</span>
+                <h4 class="font-bold text-white mt-1">Loket IRA / IRS</h4>
+                <p class="text-zinc-400 mt-2">Keuangan Unit mencocokkan hardcopy & softcopy VIP, pengarsipan, dan konfirmasi persetujuan.</p>
+              </div>
+              <div class="bg-black border border-zinc-800 rounded-xl p-4">
+                <span class="text-rose-400 font-bold">TAHAP 5 • SLA 3 HARI</span>
+                <h4 class="font-bold text-white mt-1">Verifikator & Kasir Pusat</h4>
+                <p class="text-zinc-400 mt-2">Indexing OCR → Verifikator Terpusat A/P (3-Way Match SAP) → Payment Merging Kasir Terpusat.</p>
+              </div>
+            </div>
+
+            <div class="mt-5 bg-black border border-zinc-800 rounded-xl p-4 text-xs">
+              <h4 class="font-bold text-amber-400 mb-2">Checklist Anti-Reject OCR & Vendor Invoicing Portal (VIP):</h4>
+              <ul class="list-disc pl-5 space-y-1 text-zinc-300">
+                <li>Bulan terbit <strong>Invoice/Kwitansi</strong> wajib sama dengan bulan pada <strong>Faktur Pajak</strong> (Surat Dirkeu No. 55047).</li>
+                <li>Scan dokumen wajib menggunakan <strong>kertas putih polos</strong>, format <strong>Portrait</strong>, resolusi minimal <strong>300 DPI</strong>, tanpa coretan/tulisan tangan.</li>
+                <li>Dokumen <strong>Surat Pengantar / Permohonan Bayar</strong> diunggah pada slot <em>"Lainnya"</em>, bukan digabung pada slot <em>"Invoice/Kwitansi"</em>.</li>
+                <li>NPWP dan Nomor Rekening pada Vendor Master Data SAP wajib bebas dari tanda titik, strip, atau spasi.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+      </main>
     </div>
   </div>
 
-  <!-- Modal Detail Paket -->
-  <div id="modal-detail" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
-      <div class="flex justify-between items-start border-b border-slate-800 pb-4 mb-4">
+  <!-- MODAL EDIT LOGSHEET VIP -->
+  <div id="modal-edit" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start border-b border-zinc-800 pb-3 mb-4">
         <div>
-          <span id="det-prk" class="text-xs font-mono text-emerald-400">NO PRK</span>
-          <h2 id="det-judul" class="text-lg font-bold text-white mt-1">Judul Pekerjaan</h2>
+          <span id="edit-sub-label" class="text-xs font-mono text-emerald-400">SUBMISSION NUMBER</span>
+          <h3 id="edit-judul-label" class="text-base font-bold text-white mt-0.5">Work Definition</h3>
+          <p id="edit-vendor-label" class="text-xs text-zinc-400 mt-0.5">Vendor Name</p>
         </div>
-        <button onclick="tutupModal('modal-detail')" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+        <button onclick="tutupModal('modal-edit')" class="text-zinc-400 hover:text-white text-xl font-bold">&times;</button>
       </div>
-      <div id="det-isi" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm"></div>
-      <div class="mt-6 text-right">
-        <button onclick="tutupModal('modal-detail')" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm">Tutup</button>
-      </div>
-    </div>
-  </div>
 
-  <!-- Modal Input Data Baru -->
-  <div id="modal-input" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-      <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
-        <h2 class="text-lg font-bold text-white">Input Paket Pekerjaan Baru</h2>
-        <button onclick="tutupModal('modal-input')" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
-      </div>
-      <form id="form-input" onsubmit="simpanDataBaru(event)" class="space-y-3 text-sm">
-        <div class="grid grid-cols-2 gap-3">
+      <form onsubmit="simpanEditLogsheet(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="edit-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="text-slate-400 text-xs">No. PRK</label>
-            <input type="text" id="in-prk" placeholder="2026.DSJB.1.001" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
+            <label class="text-zinc-400">Invoice No</label>
+            <input type="text" id="edit-invoice" class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1" />
           </div>
           <div>
-            <label class="text-slate-400 text-xs">Program Utama</label>
-            <select id="in-program" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1">
-              <option value="Pemasaran">Pemasaran</option>
-              <option value="Efisiensi Distribusi">Efisiensi Distribusi</option>
-              <option value="Evakuasi Daya Dan Perluasan JTM">Evakuasi Daya & Perluasan JTM</option>
-              <option value="Keandalan Distribusi">Keandalan Distribusi</option>
-              <option value="Infrastruktur K3L">Infrastruktur K3L</option>
+            <label class="text-zinc-400">Reference Agreement No (No. Kontrak)</label>
+            <input type="text" id="edit-kontrak" class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-zinc-400">Latest Submission Status (Status VIP)</label>
+            <select id="edit-latest-status" class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1">
+              <option value="Dokumen Tagihan Sudah Disubmit">Dokumen Tagihan Sudah Disubmit</option>
+              <option value="Persetujuan User Sedang Didraf">Persetujuan User Sedang Didraf</option>
+              <option value="Persetujuan User Sudah Didraf">Persetujuan User Sudah Didraf</option>
+              <option value="Persetujuan User Perlu Diperiksa Kembali">Persetujuan User Perlu Diperiksa Kembali</option>
+              <option value="Persetujuan User Perlu Diperbaharui">Persetujuan User Perlu Diperbaharui</option>
+              <option value="Persetujuan User Sudah Diverifikasi">Persetujuan User Sudah Diverifikasi</option>
+              <option value="Persetujuan User Sudah Disetujui">Persetujuan User Sudah Disetujui</option>
+              <option value="Rekomendasi Pembayaran Sudah Disetujui">Rekomendasi Pembayaran Sudah Disetujui</option>
+              <option value="Tagihan sudah Diverifikasi di Keuangan Pusat">Tagihan sudah Diverifikasi di Keuangan Pusat</option>
+              <option value="Settlement Berhasil Diposting">Settlement Berhasil Diposting</option>
+              <option value="Pembayaran Lunas">Pembayaran Lunas</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-zinc-400">Status Pemberkasan (Detail Posisi)</label>
+            <input type="text" id="edit-pemberkasan" placeholder="Contoh: Verifikasi TAX Admin (KU)" class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-zinc-400">Hardcopy Submission Status</label>
+            <select id="edit-hardcopy" class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1">
+              <option value="">(Belum Diisi)</option>
+              <option value="Hardcopy Tagihan Belum Diterima di Loket">Hardcopy Tagihan Belum Diterima di Loket</option>
+              <option value="Hardcopy Tagihan Sudah Diverifikasi">Hardcopy Tagihan Sudah Diverifikasi</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-zinc-400">Tax Verification Status</label>
+            <select id="edit-tax" class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1">
+              <option value="">(Belum Diisi)</option>
+              <option value="Informasi Pajak Belum Diverifikasi">Informasi Pajak Belum Diverifikasi</option>
+              <option value="Informasi Pajak Sudah Diverifikasi">Informasi Pajak Sudah Diverifikasi</option>
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-zinc-900/60 p-3 rounded-xl border border-zinc-800">
           <div>
-            <label class="text-slate-400 text-xs">Jenis</label>
-            <select id="in-jenis" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1">
-              <option value="MURNI">MURNI</option>
-              <option value="Lanjutan">Lanjutan</option>
-            </select>
+            <label class="text-zinc-400">Jumlah Tagihan Sesudah PPN (Rp)</label>
+            <input type="number" id="edit-nilai" class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-emerald-400 mt-1" />
           </div>
           <div>
-            <label class="text-slate-400 text-xs">Status Kontrak</label>
-            <select id="in-status" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1">
-              <option value="TERKONTRAK">TERKONTRAK</option>
-              <option value="PROSES KONTRAK">PROSES KONTRAK</option>
-            </select>
+            <label class="text-zinc-400">Tanggal Pembayaran</label>
+            <input type="date" id="edit-tgl-bayar" class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Status Approval / PIC</label>
+            <input type="text" id="edit-approval" class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1" />
           </div>
         </div>
+
         <div>
-          <label class="text-slate-400 text-xs">Uraian Pekerjaan *</label>
-          <input type="text" id="in-uraian" required placeholder="Nama pekerjaan sesuai kontrak" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
+          <label class="text-zinc-400">Catatan Tindak Lanjut / Kendala Berkas</label>
+          <textarea id="edit-catatan" rows="2" placeholder="Catatan progres berkas..." class="w-full bg-black border border-zinc-800 rounded-lg p-2.5 text-white mt-1"></textarea>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="text-slate-400 text-xs">No. Kontrak</label>
-            <input type="text" id="in-kontrak" placeholder="0010.Pj/HKM..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
-          </div>
-          <div>
-            <label class="text-slate-400 text-xs">Vendor</label>
-            <input type="text" id="in-vendor" placeholder="PT ..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="text-slate-400 text-xs">Nilai Kontrak (Rp)</label>
-            <input type="number" id="in-nilai" value="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
-          </div>
-          <div>
-            <label class="text-slate-400 text-xs">Progres Fisik (%)</label>
-            <input type="number" id="in-fisik" value="0" min="0" max="100" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
-          </div>
-          <div>
-            <label class="text-slate-400 text-xs">Proses Tagihan</label>
-            <select id="in-proses" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1">
-              <option value="On Progress">On Progress</option>
-              <option value="Pemberkasan Vendor">Pemberkasan Vendor</option>
-              <option value="IPMS">IPMS</option>
-              <option value="Proses VIP">Proses VIP</option>
-              <option value="Terbayar">Terbayar</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="text-slate-400 text-xs">Keterangan</label>
-          <input type="text" id="in-ket" placeholder="Catatan progres atau kendala" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-white mt-1" />
-        </div>
-        <div class="flex justify-end gap-2 pt-3">
-          <button type="button" onclick="tutupModal('modal-input')" class="bg-slate-800 text-slate-300 px-4 py-2 rounded-lg">Batal</button>
-          <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-lg">Simpan ke Supabase</button>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="tutupModal('modal-edit')" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 px-4 py-2 rounded-lg">Batal</button>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg">Simpan Perubahan</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script>
-    const SUPABASE_URL = 'https://zhorrsjhbdfegjqglicr.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpob3Jyc2poYmRmZWdqcWdsaWNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3ODk5MjAsImV4cCI6MjExMjM2NTkyMH0.R6KHEWBfRwMyC03UuqViUtbB0WfWdMTDt5rRfNiJ-Yg';
-    const DOMAIN_INTERNAL = '@mbo.local';
-
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    let dataAsli = [];
-    let dataTampil = [];
-    let shortcutAktif = 'ALL';
-
-    const formatRp = (angka) => 'Rp ' + (Number(angka) || 0).toLocaleString('id-ID');
-
-    async function cekSesiLogin() {
-      const { data: { session } } = await db.auth.getSession();
-      if (session && session.user) {
-        bukaKunciDashboard(session.user);
-      } else {
-        kunciDashboard();
-      }
-    }
-
-    function kunciDashboard() {
-      document.getElementById('modal-login').classList.remove('hidden');
-      const dash = document.getElementById('konten-dashboard');
-      dash.classList.add('blur-sm', 'pointer-events-none', 'select-none');
-    }
-
-    function bukaKunciDashboard(user) {
-      document.getElementById('modal-login').classList.add('hidden');
-      const dash = document.getElementById('konten-dashboard');
-      dash.classList.remove('blur-sm', 'pointer-events-none', 'select-none');
-
-      const usernameTampil = (user.email || '').split('@')[0];
-      document.getElementById('user-aktif').textContent = `• ${usernameTampil}`;
-      muatData();
-    }
-
-    async function prosesLogin(e) {
-      e.preventDefault();
-      const inputUser = document.getElementById('login-username').value.trim().toLowerCase();
-      const email = inputUser.includes('@') ? inputUser : `${inputUser}${DOMAIN_INTERNAL}`;
-      const password = document.getElementById('login-password').value;
-      const errBox = document.getElementById('login-error');
-      const btn = document.getElementById('btn-login');
-
-      errBox.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = 'Memeriksa...';
-
-      const { data, error } = await db.auth.signInWithPassword({ email, password });
-
-      btn.disabled = false;
-      btn.textContent = 'Masuk';
-
-      if (error) {
-        errBox.textContent = 'Username atau Password salah. Silakan coba lagi.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-
-      if (data.user) {
-        bukaKunciDashboard(data.user);
-      }
-    }
-
-    async function prosesLogout() {
-      await db.auth.signOut();
-      dataAsli = [];
-      dataTampil = [];
-      document.getElementById('tabel-body').innerHTML =
-        `<tr><td colspan="8" class="p-8 text-center text-slate-500">Sesi berakhir. Silakan login kembali...</td></tr>`;
-      document.getElementById('login-password').value = '';
-      kunciDashboard();
-    }
-
-    function toggleDropdownExcel() {
-      document.getElementById('menu-dropdown-excel').classList.toggle('hidden');
-    }
-    function tutupDropdownExcel() {
-      document.getElementById('menu-dropdown-excel').classList.add('hidden');
-    }
-    window.addEventListener('click', (e) => {
-      const wrap = document.getElementById('excel-dropdown-wrapper');
-      if (wrap && !wrap.contains(e.target)) tutupDropdownExcel();
-    });
-
-    async function muatData() {
-      const { data, error } = await db
-        .from('monitoring_ai_mbo')
-        .select('*')
-        .order('id', { ascending: false });
-
-      if (error) {
-        document.getElementById('tabel-body').innerHTML =
-          `<tr><td colspan="8" class="p-6 text-center text-rose-400">Error: ${error.message}</td></tr>`;
-        return;
-      }
-
-      dataAsli = data || [];
-      isiDropdownVendor(dataAsli);
-      terapkanFilter();
-      document.getElementById('last-sync').textContent = 'Sync: ' + new Date().toLocaleTimeString('id-ID');
-    }
-
-    function isiDropdownVendor(rows) {
-      const select = document.getElementById('filter-vendor');
-      const lama = select.value;
-      const vendors = [...new Set(rows.map(r => r.vendor).filter(Boolean))].sort();
-      select.innerHTML = '<option value="">Semua Vendor</option>' +
-        vendors.map(v => `<option value="${v}">${v}</option>`).join('');
-      select.value = lama;
-    }
-
-    function setShortcut(mode) {
-      shortcutAktif = mode;
-      document.querySelectorAll('.sc-btn').forEach(btn => {
-        btn.className = 'sc-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium px-3 py-1.5 rounded-full transition';
-      });
-      const aktif = document.getElementById('sc-' + mode);
-      if (aktif) {
-        aktif.className = 'sc-btn bg-emerald-600 text-white text-xs font-medium px-3 py-1.5 rounded-full transition';
-      }
-      terapkanFilter();
-    }
-
-    function resetFilter() {
-      document.getElementById('filter-search').value = '';
-      document.getElementById('filter-program').value = '';
-      document.getElementById('filter-jenis').value = '';
-      document.getElementById('filter-proses').value = '';
-      document.getElementById('filter-vendor').value = '';
-      setShortcut('ALL');
-    }
-
-    function terapkanFilter() {
-      const q = document.getElementById('filter-search').value.toLowerCase();
-      const prog = document.getElementById('filter-program').value.toLowerCase();
-      const jenis = document.getElementById('filter-jenis').value.toLowerCase();
-      const proses = document.getElementById('filter-proses').value.toLowerCase();
-      const vendor = document.getElementById('filter-vendor').value;
-
-      dataTampil = dataAsli.filter(r => {
-        const cocokCari = !q ||
-          (r.uraian_pekerjaan || '').toLowerCase().includes(q) ||
-          (r.no_prk || '').toLowerCase().includes(q) ||
-          (r.no_kontrak || '').toLowerCase().includes(q) ||
-          (r.vendor || '').toLowerCase().includes(q);
-
-        const cocokProg = !prog || (r.program_utama || '').toLowerCase().includes(prog);
-        const cocokJenis = !jenis || (r.jenis || '').toLowerCase() === jenis;
-        const cocokProses = !proses || (r.proses_pekerjaan || '').toLowerCase() === proses;
-        const cocokVendor = !vendor || r.vendor === vendor;
-
-        let cocokShortcut = true;
-        const tagih = Number(r.total_tagihan) || 0;
-        const bayar = Number(r.realisasi_bayar) || 0;
-        const p = (r.proses_pekerjaan || '').toLowerCase();
-
-        if (shortcutAktif === 'OUTSTANDING') cocokShortcut = (tagih - bayar) > 0;
-        if (shortcutAktif === 'BERKAS') cocokShortcut = ['pemberkasan vendor', 'ipms', 'proses vip'].includes(p);
-        if (shortcutAktif === 'ONPROGRESS') cocokShortcut = p === 'on progress' || (Number(r.progres_fisik) > 0 && Number(r.progres_fisik) < 100);
-        if (shortcutAktif === 'PROSES_KONTRAK') cocokShortcut = (r.status_kontrak || '').toUpperCase() === 'PROSES KONTRAK';
-
-        return cocokCari && cocokProg && cocokJenis && cocokProses && cocokVendor && cocokShortcut;
-      });
-
-      renderKPI(dataTampil);
-      renderTabel(dataTampil);
-    }
-
-    function renderKPI(rows) {
-      const totKontrak = rows.reduce((s, r) => s + (Number(r.nilai_amandemen) || Number(r.nilai_kontrak) || 0), 0);
-      const totTagih = rows.reduce((s, r) => s + (Number(r.total_tagihan) || 0), 0);
-      const totBayar = rows.reduce((s, r) => s + (Number(r.realisasi_bayar) || 0), 0);
-      const outstanding = Math.max(0, totTagih - totBayar);
-
-      document.getElementById('kpi-kontrak').textContent = formatRp(totKontrak);
-      document.getElementById('kpi-paket').textContent = `${rows.length} Paket Pekerjaan`;
-      document.getElementById('kpi-tagihan').textContent = formatRp(totTagih);
-      document.getElementById('kpi-persen-tagih').textContent = totKontrak ? `${((totTagih / totKontrak) * 100).toFixed(1)}% dari Nilai Kontrak` : '0%';
-      document.getElementById('kpi-bayar').textContent = formatRp(totBayar);
-      document.getElementById('kpi-persen-bayar').textContent = totTagih ? `${((totBayar / totTagih) * 100).toFixed(1)}% dari Tagihan` : '0%';
-      document.getElementById('kpi-outstanding').textContent = formatRp(outstanding);
-    }
-
-    function badgeProses(status) {
-      const s = (status || '-').toLowerCase();
-      if (s === 'terbayar') return `<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full text-xs">Terbayar</span>`;
-      if (s === 'on progress') return `<span class="bg-sky-500/15 text-sky-400 border border-sky-500/30 px-2.5 py-0.5 rounded-full text-xs">On Progress</span>`;
-      if (s.includes('vendor') || s === 'ipms' || s.includes('vip')) return `<span class="bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2.5 py-0.5 rounded-full text-xs">${status}</span>`;
-      return `<span class="bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full text-xs">${status || '-'}</span>`;
-    }
-
-    function renderTabel(rows) {
-      const tbody = document.getElementById('tabel-body');
-      if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-500">Tidak ada data paket sesuai filter.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = rows.map((r, idx) => {
-        const nilai = Number(r.nilai_amandemen) || Number(r.nilai_kontrak) || 0;
-        const fisik = Number(r.progres_fisik) || 0;
-        return `
-          <tr class="hover:bg-slate-800/40 transition">
-            <td class="p-3.5">
-              <div class="font-medium text-slate-200 text-xs">${r.program_utama || '-'}</div>
-              <span class="text-[11px] ${r.jenis === 'MURNI' ? 'text-sky-400' : 'text-purple-400'}">${r.jenis || '-'}</span>
-            </td>
-            <td class="p-3.5 max-w-xs">
-              <div class="font-medium text-white line-clamp-2">${r.uraian_pekerjaan || '-'}</div>
-              <div class="text-xs text-slate-500 font-mono mt-0.5">${r.no_prk || ''}</div>
-            </td>
-            <td class="p-3.5 text-slate-300 text-xs">${r.vendor || '-'}</td>
-            <td class="p-3.5 text-right font-mono text-slate-200 whitespace-nowrap">${formatRp(nilai)}</td>
-            <td class="p-3.5 text-center">
-              <div class="w-16 bg-slate-800 rounded-full h-1.5 mx-auto mb-1">
-                <div class="bg-emerald-500 h-1.5 rounded-full" style="width: ${Math.min(100, fisik)}%"></div>
-              </div>
-              <span class="text-xs text-slate-400">${fisik}%</span>
-            </td>
-            <td class="p-3.5 text-right font-mono text-emerald-400 whitespace-nowrap">${formatRp(r.realisasi_bayar)}</td>
-            <td class="p-3.5 whitespace-nowrap">${badgeProses(r.proses_pekerjaan)}</td>
-            <td class="p-3.5 text-center">
-              <button onclick="lihatDetail(${idx})" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2.5 py-1 rounded-md transition">
-                Detail
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function lihatDetail(idx) {
-      const r = dataTampil[idx];
-      document.getElementById('det-prk').textContent = `${r.no_prk || '-'} • ${r.status_kontrak || '-'}`;
-      document.getElementById('det-judul').textContent = r.uraian_pekerjaan || '-';
-      document.getElementById('det-isi').innerHTML = `
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Program & Jenis</span><span class="text-white font-medium">${r.program_utama || '-'} (${r.jenis || '-'})</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Vendor Pelaksana</span><span class="text-white font-medium">${r.vendor || '-'}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Nomor Kontrak</span><span class="text-white font-mono text-xs">${r.no_kontrak || '-'}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Masa Kontrak</span><span class="text-white">${r.tgl_awal || '-'} s/d ${r.tgl_akhir || '-'}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Nilai Kontrak Awal</span><span class="text-white font-mono">${formatRp(r.nilai_kontrak)}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Nilai Setelah Amandemen</span><span class="text-emerald-400 font-mono font-bold">${formatRp(r.nilai_amandemen)}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Total Tagihan</span><span class="text-sky-400 font-mono">${formatRp(r.total_tagihan)}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg"><span class="text-slate-500 text-xs block">Realisasi Bayar</span><span class="text-emerald-400 font-mono">${formatRp(r.realisasi_bayar)}</span></div>
-        <div class="bg-slate-950 p-3 rounded-lg sm:col-span-2"><span class="text-slate-500 text-xs block">Status Proses & Keterangan</span><span class="text-amber-300 font-medium">${r.proses_pekerjaan || '-'}</span> — <span class="text-slate-300">${r.keterangan || 'Tidak ada catatan'}</span></div>
-      `;
-      document.getElementById('modal-detail').classList.remove('hidden');
-    }
-
-    function bukaModalInput() { document.getElementById('modal-input').classList.remove('hidden'); }
-    function tutupModal(id) { document.getElementById(id).classList.add('hidden'); }
-
-    async function simpanDataBaru(e) {
-      e.preventDefault();
-      const nilai = Number(document.getElementById('in-nilai').value) || 0;
-      const payload = {
-        no_prk: document.getElementById('in-prk').value,
-        program_utama: document.getElementById('in-program').value,
-        jenis: document.getElementById('in-jenis').value,
-        status_kontrak: document.getElementById('in-status').value,
-        uraian_pekerjaan: document.getElementById('in-uraian').value,
-        no_kontrak: document.getElementById('in-kontrak').value,
-        vendor: document.getElementById('in-vendor').value,
-        nilai_kontrak: nilai,
-        nilai_amandemen: nilai,
-        progres_fisik: Number(document.getElementById('in-fisik').value) || 0,
-        proses_pekerjaan: document.getElementById('in-proses').value,
-        keterangan: document.getElementById('in-ket').value
-      };
-
-      const { error } = await db.from('monitoring_ai_mbo').insert([payload]);
-      if (error) { alert('Gagal menyimpan: ' + error.message); return; }
-
-      document.getElementById('form-input').reset();
-      tutupModal('modal-input');
-      muatData();
-    }
-
-    function bersihkanAngka(val) {
-      if (typeof val === 'number') return val;
-      if (val && typeof val === 'object' && val.result !== undefined) return Number(val.result) || 0;
-      const bersih = String(val || '0').replace(/[^0-9.-]/g, '');
-      return Number(bersih) || 0;
-    }
-
-    function formatTanggalISO(val) {
-      if (!val) return null;
-      if (val instanceof Date && !isNaN(val)) return val.toISOString().slice(0, 10);
-      const str = String(val).trim();
-      const parts = str.split(/[\/\-]/);
-      if (parts.length === 3) {
-        if (parts[0].length === 4) return `${parts[0]}-${parts[1].padStart(2,'0')}-${parts[2].padStart(2,'0')}`;
-        return `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
-      }
-      return null;
-    }
-
-    async function prosesUploadTemplate(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const banner = document.getElementById('upload-banner');
-      const statusText = document.getElementById('upload-status-text');
-      banner.classList.remove('hidden');
-      statusText.textContent = `Membaca file "${file.name}"...`;
-
-      try {
-        const buffer = await file.arrayBuffer();
-        const wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(buffer);
-
-        const ws = wb.getWorksheet('UP3 MBO') || wb.worksheets[0];
-        const rowsToInsert = [];
-
-        ws.eachRow((row, rowNumber) => {
-          if (rowNumber <= 3) return;
-          const uraian = String(row.getCell(11).text || '').trim();
-          const noPrk = String(row.getCell(4).text || '').trim();
-          if (!uraian && !noPrk) return;
-
-          const nilaiKontrak = bersihkanAngka(row.getCell(14).value);
-          const nilaiAmandemen = bersihkanAngka(row.getCell(19).value) || bersihkanAngka(row.getCell(15).value) || nilaiKontrak;
-          let fisikRaw = bersihkanAngka(row.getCell(23).value);
-          if (fisikRaw > 0 && fisikRaw <= 1) fisikRaw = Math.round(fisikRaw * 100);
-
-          rowsToInsert.push({
-            no_prk: noPrk || '-',
-            program_utama: String(row.getCell(5).text || 'Pemasaran').trim(),
-            jenis: String(row.getCell(6).text || 'MURNI').trim(),
-            status_kontrak: String(row.getCell(7).text || 'TERKONTRAK').trim(),
-            no_kontrak: String(row.getCell(8).text || '-').trim(),
-            tgl_awal: formatTanggalISO(row.getCell(9).value),
-            tgl_akhir: formatTanggalISO(row.getCell(10).value),
-            uraian_pekerjaan: uraian || '-',
-            vendor: String(row.getCell(12).text || '-').trim(),
-            nilai_kontrak: nilaiKontrak,
-            nilai_amandemen: nilaiAmandemen,
-            progres_fisik: fisikRaw,
-            total_tagihan: bersihkanAngka(row.getCell(50).value),
-            realisasi_bayar: bersihkanAngka(row.getCell(51).value),
-            proses_pekerjaan: String(row.getCell(56).text || 'On Progress').trim(),
-            keterangan: String(row.getCell(63).text || row.getCell(57).text || '-').trim(),
-            pelapor: 'Upload Excel'
-          });
-        });
-
-        if (rowsToInsert.length === 0) {
-          statusText.textContent = '⚠️ Tidak ditemukan baris data valid mulai baris ke-4 pada sheet UP3 MBO.';
-          event.target.value = '';
-          return;
-        }
-
-        statusText.textContent = `Mengunggah ${rowsToInsert.length} paket pekerjaan ke Supabase...`;
-
-        for (let i = 0; i < rowsToInsert.length; i += 100) {
-          const batch = rowsToInsert.slice(i, i + 100);
-          const { error } = await db.from('monitoring_ai_mbo').insert(batch);
-          if (error) throw error;
-        }
-
-        statusText.textContent = `✅ Berhasil mengimpor ${rowsToInsert.length} paket pekerjaan dari "${file.name}"!`;
-        setTimeout(() => banner.classList.add('hidden'), 5000);
-        await muatData();
-      } catch (err) {
-        statusText.textContent = `❌ Gagal upload template: ${err.message}`;
-      } finally {
-        event.target.value = '';
-      }
-    }
-
-    async function unduhExcelTemplate(hanyaTemplateKosong = false) {
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet('UP3 MBO', {
-        views: [{ state: 'frozen', xSplit: 0, ySplit: 3 }]
-      });
-
-      const row1 = new Array(69).fill('');
-      const row2 = new Array(69).fill('');
-      const row3 = new Array(69).fill('');
-
-      const headerTunggal = {
-        1: 'NO', 2: 'UNIT PRK', 3: 'USER', 4: 'NO PRK', 5: 'PROGRAM UTAMA',
-        6: 'JENIS', 7: 'STATUS', 8: 'NO KONTRAK',
-        9: 'TANGGAL AWAL KONTRAK (dd/mm/yyyy)', 10: 'TANGGAL AKHIR KONTRAK (dd/mm/yyyy)',
-        11: 'URAIAN PEKERJAAN (HARUS SESUAI JUDUL KONTRAK)', 12: 'VENDOR',
-        13: 'NOMOR SAP VENDOR', 14: 'NILAI KONTRAK', 19: 'NILAI KONTRAK SETELAH AMANDEMEN',
-        23: 'PROGRES FISIK (%)', 50: 'TOTAL NILAI TAGIHAN', 51: 'TOTAL NILAI REALISASI BAYAR',
-        52: 'Progress Pembayaran', 53: 'NILAI OUTSTANDING (SISA BELUM TERBAYAR)',
-        54: 'NILAI BELUM TERTAGIH (NILAI AMANDEMEN - NILAI TAGIHAN)',
-        55: 'MDU/JASA', 56: 'PROSES PEKERJAAN/ TAGIHAN', 59: 'SUBMISSION ID',
-        62: 'STATUS', 63: 'KETERANGAN', 64: 'PROGRESS BERKAS', 65: 'STATUS'
-      };
-      Object.entries(headerTunggal).forEach(([col, text]) => { row1[col - 1] = text; });
-
-      row1[14] = 'AMANDEMEN (TERAKHIR)';
-      row3[14] = 'NILAI AMANDEMEN';
-      row3[15] = 'NO AMANDEMEN';
-      row3[16] = 'TGL AWAL AMANDEMEN (dd/mm/yyyy)';
-      row3[17] = 'TGL AKHIR AMANDEMEN (dd/mm/yyyy)';
-
-      row1[19] = 'PROGRES FISIK';
-      row3[19] = 'TARGET';
-      row3[20] = 'SATUAN';
-      row3[21] = 'REALISASI SD MINGGU BERJALAN';
-
-      row1[23] = 'BASTP/BAPP';
-      row3[23] = 'NOMOR';
-      row3[24] = 'TANGGAL (dd/mm/yyyy)';
-
-      row1[25] = 'NILAI TAGIHAN DAN REALISASI BAYAR';
-      const daftarBulan = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
-      daftarBulan.forEach((bln, i) => {
-        const idx = 25 + (i * 2);
-        row2[idx] = bln;
-        row3[idx] = 'NILAI TAGIHAN';
-        row3[idx + 1] = 'REALISASI BAYAR';
-      });
-
-      row3[56] = 'Keterangan ';
-      row3[57] = 'KOMITMEN VENDOR';
-      row3[59] = 'Meluncur';
-      row3[60] = 'Rencana Bayar TW 1 2026';
-      row3[65] = 'Status Berkas';
-      row2[66] = 'Komitmen Pembayaran';
-      row3[66] = 'Nilai';
-      row3[67] = 'Bulan';
-      row3[68] = 'Kendala (29 Juli 2026)';
-
-      ws.addRows([row1, row2, row3]);
-
-      const merges = [
-        'A1:A3','B1:B3','C1:C3','D1:D3','E1:E3','F1:F3','G1:G3','H1:H3','I1:I3','J1:J3',
-        'K1:K3','L1:L3','M1:M3','N1:N3','O1:R2','S1:S3','T1:V2','W1:W3','X1:Y2','Z1:AW1',
-        'Z2:AA2','AB2:AC2','AD2:AE2','AF2:AG2','AH2:AI2','AJ2:AK2','AL2:AM2','AN2:AO2',
-        'AP2:AQ2','AR2:AS2','AT2:AU2','AV2:AW2','AX1:AX3','AY1:AY3','AZ1:AZ3','BA1:BA3',
-        'BB1:BB3','BC1:BC3','BD1:BD3','BE1:BE2','BF1:BF2','BG1:BG3','BH1:BH2','BI1:BI2',
-        'BJ1:BJ3','BK1:BK3','BL1:BL3','BM1:BM3','BN1:BN2','BO2:BP2','BQ1:BQ2'
-      ];
-      merges.forEach(m => ws.mergeCells(m));
-
-      for (let r = 1; r <= 3; r++) {
-        const rowObj = ws.getRow(r);
-        rowObj.height = r === 1 ? 26 : 22;
-        for (let c = 1; c <= 69; c++) {
-          const cell = rowObj.getCell(c);
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E4E79' } };
-          cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-          cell.border = {
-            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-          };
-        }
-      }
-
-      if (!hanyaTemplateKosong && dataTampil.length > 0) {
-        dataTampil.forEach((r, idx) => {
-          const nilaiKontrak = Number(r.nilai_kontrak) || 0;
-          const nilaiAmandemen = Number(r.nilai_amandemen) || nilaiKontrak;
-          const totalTagihan = Number(r.total_tagihan) || 0;
-          const totalBayar = Number(r.realisasi_bayar) || 0;
-          const outstanding = Math.max(0, totalTagihan - totalBayar);
-          const belumTertagih = Math.max(0, nilaiAmandemen - totalTagihan);
-          const progBayar = nilaiAmandemen > 0 ? totalBayar / nilaiAmandemen : 0;
-
-          const dataRow = new Array(69).fill('');
-          dataRow[0] = idx + 1;
-          dataRow[1] = 'DSJB';
-          dataRow[2] = 'UP3 MUARA BUNGO';
-          dataRow[3] = r.no_prk || '';
-          dataRow[4] = r.program_utama || '';
-          dataRow[5] = r.jenis || '';
-          dataRow[6] = r.status_kontrak || '';
-          dataRow[7] = r.no_kontrak || '';
-          dataRow[8] = r.tgl_awal || '';
-          dataRow[9] = r.tgl_akhir || '';
-          dataRow[10] = r.uraian_pekerjaan || '';
-          dataRow[11] = r.vendor || '';
-          dataRow[13] = nilaiKontrak;
-          dataRow[14] = nilaiAmandemen;
-          dataRow[18] = nilaiAmandemen;
-          dataRow[22] = (Number(r.progres_fisik) || 0) / 100;
-          dataRow[49] = totalTagihan;
-          dataRow[50] = totalBayar;
-          dataRow[51] = progBayar;
-          dataRow[52] = outstanding;
-          dataRow[53] = belumTertagih;
-          dataRow[55] = r.proses_pekerjaan || '';
-          dataRow[62] = r.keterangan || '';
-
-          const added = ws.addRow(dataRow);
-          added.height = 20;
-          [14, 15, 19, 50, 51, 53, 54].forEach(colIdx => { added.getCell(colIdx).numFmt = '#,##0'; });
-          [23, 52].forEach(colIdx => { added.getCell(colIdx).numFmt = '0.0%'; });
-          for (let c = 1; c <= 69; c++) {
-            const cell = added.getCell(c);
-            cell.font = { name: 'Calibri', size: 10 };
-            cell.border = {
-              top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-              left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-              bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-              right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
-            };
-          }
-        });
-      }
-
-      ws.getColumn(1).width = 6;
-      ws.getColumn(2).width = 10;
-      ws.getColumn(3).width = 20;
-      ws.getColumn(4).width = 18;
-      ws.getColumn(5).width = 26;
-      ws.getColumn(6).width = 11;
-      ws.getColumn(7).width = 18;
-      ws.getColumn(8).width = 34;
-      ws.getColumn(11).width = 55;
-      ws.getColumn(12).width = 30;
-      [14, 15, 19, 50, 51, 53, 54].forEach(c => { ws.getColumn(c).width = 18; });
-      ws.getColumn(56).width = 22;
-      ws.getColumn(63).width = 32;
-
-      const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      const tgl = new Date().toISOString().slice(0, 10);
-      link.download = hanyaTemplateKosong
-        ? 'Template_Monitoring_AI_UP3_MBO_2026.xlsx'
-        : `Data_Monitoring_AI_UP3_MBO_${tgl}.xlsx`;
-      link.click();
-    }
-
-    cekSesiLogin();
-  </script>
+  <!-- MODAL TAMBAH PENGAJUAN VIP BARU -->
+  <div id="modal-tambah" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-zinc-800 pb-3 mb-4">
+        <h3 class="text-base font-bold text-white">Tambah Pengajuan VIP Manual</h3>
+        <button onclick="tutupModal('modal-tambah')" class="text-zinc-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="simpanPengajuanBaru(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-zinc-400">Submission Number *</label>
+            <input type="text" id="add-sub" required placeholder="TRE-V/6500/20261211/0000031700" class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Transaction Type</label>
+            <select id="add-type" class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1">
+              <option value="Investasi">Investasi</option>
+              <option value="Tagihan Operasional">Tagihan Operasional</option>
+              <option value="Tagihan Umum">Tagihan Umum</option>
+              <option value="Kas Kecil (Pertanggungjawaban)">Kas Kecil (Pertanggungjawaban)</option>
+              <option value="Restitusi Pelanggan">Restitusi Pelanggan</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-zinc-400">Vendor Name (Sesuai Akun Vendor)</label>
+            <input type="text" id="add-vendor" placeholder="PT ..." class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1" />
+          </div>
+          <div>
+            <label class="text-zinc-400">Jumlah Tagihan Sesudah PPN (Rp)</label>
+            <input type="number" id="add-nilai" value="0" class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1" />
+          </div>
+        </div>
+        <div>
+          <label class="text-zinc-400">Work Definition (Uraian Pekerjaan) *</label>
+          <input type="text" id="add-work" required class="w-full bg-black border border-zinc-800 rounded-lg p-2 text-white mt-1" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="tutupModal('modal-tambah')" class="bg-zinc-900 text-zinc-300 px-4 py-2 rounded-lg">Batal</button>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Memanggil File Logika Terpisah -->
+  <script src="app.js"></script>
 </body>
 </html>
