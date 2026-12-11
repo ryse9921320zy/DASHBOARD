@@ -1087,28 +1087,42 @@ async function unduhExcelAi(hanyaTemplateKosong = false) {
 }
 
 cekSesiLogin();
-// Sembunyikan menu AI & Template jika user login dengan role 'vendor'
+// Sembunyikan menu selain Dashboard, Monitoring VIP, dan BPM jika login sebagai 'vendor'
 function terapkanTampilanVendor(role) {
   if (role !== 'vendor') return;
 
-  // 1. Sembunyikan menu sidebar & tab Monitoring AI
+  // 1. Sembunyikan elemen berdasarkan ID spesifik (Logsheet Edit & Tab Logsheet AI)
+  ['nav-logsheet', 'tab-log-ai'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+
+  // 2. Sembunyikan menu sidebar, tab AI, dan pintasan Logsheet berdasarkan teks
   document.querySelectorAll('aside div, aside button, aside a, nav button, main button').forEach(el => {
     const teks = (el.textContent || '').trim().toUpperCase();
     if (
       teks === 'MONITORING AI' ||
       teks === 'TEMPLATE & HISTORIS' ||
+      teks.includes('LOGSHEET EDIT') ||
+      teks.includes('LOGSHEET MONITORING AI') ||
       teks.includes('MONITORING AI (ANGGARAN INVESTASI)')
     ) {
-      if (el.tagName === 'BUTTON' && teks.includes('MONITORING AI (ANGGARAN INVESTASI)')) {
-        el.style.display = 'none';
-      } else if (el.closest('aside')) {
+      if (el.closest('aside')) {
         el.style.display = 'none';
         if (el.nextElementSibling) el.nextElementSibling.style.display = 'none';
+      } else {
+        el.style.display = 'none';
       }
     }
   });
 
-  // 2. Pastikan tab aktif dikunci ke Monitoring VIP
+  // 3. Jika sedang berada di halaman Logsheet, paksa kembali ke Dashboard VIP
+  const viewLogsheet = document.getElementById('view-logsheet');
+  if (viewLogsheet && !viewLogsheet.classList.contains('hidden')) {
+    if (typeof bukaHalaman === 'function') bukaHalaman('dashboard');
+  }
+
+  // 4. Pastikan tab aktif dikunci ke Monitoring VIP
   const tabVip = Array.from(document.querySelectorAll('button')).find(b =>
     b.textContent.toUpperCase().includes('MONITORING VIP (CENTRALIZED PAYMENT)')
   );
