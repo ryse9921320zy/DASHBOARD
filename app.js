@@ -54,9 +54,7 @@ function parseTanggalExcel(cell) {
   if (val instanceof Date) return val.toISOString().slice(0, 10);
   const str = cleanVal(val);
   if (!str) return null;
-  // Format YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
-  // Format DD/MM/YYYY atau DD-MM-YYYY
   const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   return null;
@@ -262,27 +260,197 @@ function tutupEditModal() {
   document.getElementById('edit-modal').classList.add('hidden');
 }
 
+function perbaruiPreviewStatusModalVIP(rowAsli) {
+  const reqEl = document.getElementById('ed-vip-requestor');
+  const latEl = document.getElementById('ed-vip-latest');
+  const hcEl = document.getElementById('ed-vip-hardcopy');
+  const taxEl = document.getElementById('ed-vip-tax');
+  const berkasEl = document.getElementById('ed-vip-berkas');
+
+  if (!reqEl || !latEl) return;
+
+  const previewRow = {
+    ...rowAsli,
+    requestor: reqEl.value.trim(),
+    latest_submission_status: latEl.value.trim(),
+    hardcopy_submission_status: hcEl ? hcEl.value.trim() : rowAsli.hardcopy_submission_status,
+    tax_verification_status: taxEl ? taxEl.value.trim() : rowAsli.tax_verification_status,
+    status_pemberkasan: berkasEl ? berkasEl.value.trim() : rowAsli.status_pemberkasan
+  };
+
+  const bpm = tentukanStatusBPM(previewRow);
+  const approverBaru = cariNamaStatusApproval(bpm.updateStatus, previewRow.requestor);
+  const isTerbayar = bpm.kategori === 'Terbayar';
+
+  const bannerBox = document.getElementById('vip-modal-status-banner');
+  const txtStatus = document.getElementById('vip-modal-bpm-status');
+  const txtApp = document.getElementById('vip-modal-bpm-approver');
+  const inputApp = document.getElementById('ed-vip-approval');
+
+  if (txtStatus) txtStatus.textContent = bpm.updateStatus;
+  if (txtApp) {
+    txtApp.textContent = approverBaru;
+    txtApp.className = isTerbayar ? 'mt-0.5 text-xs font-extrabold text-emerald-300' : 'mt-0.5 text-xs font-extrabold text-amber-200';
+  }
+  if (bannerBox) {
+    bannerBox.className = isTerbayar
+      ? 'rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3.5 mb-3 transition'
+      : 'rounded-xl border border-sky-500/40 bg-sky-950/30 p-3.5 mb-3 transition';
+  }
+  if (inputApp && isTerbayar) {
+    inputApp.value = approverBaru;
+  }
+}
+
 function bukaModalEditVIP(submissionNo) {
   const row = window.dataVIP.find(r => r.submission_number === submissionNo);
   if (!row) return;
 
   const isVendor = userProfile.role === 'vendor';
-  const { updateStatus } = tentukanStatusBPM(row);
+  const { updateStatus, kategori } = tentukanStatusBPM(row);
   const namaApprover = cariNamaStatusApproval(updateStatus, row.requestor);
+  const isTerbayar = kategori === 'Terbayar';
+  const infoAksiVendor = cekTahapAksiVendor(updateStatus);
 
-  document.getElementById('edit-modal-title').textContent = `Edit Transaksi VIP: ${submissionNo}`;
+  document.getElementById('edit-modal-title').textContent = isVendor
+    ? `Detail & Konfirmasi Progres VIP: ${submissionNo}`
+    : `Edit Transaksi VIP: ${submissionNo}`;
+
   const form = document.getElementById('edit-modal-form');
 
+  // === TAMPILAN KHUSUS ROLE VENDOR (TIDAK BISA EDIT STATUS, HANYA CEKLIS JIKA MASUK 4 TAHAP VENDOR) ===
+  if (isVendor) {
+    const sudahPernahCeklis = (row.status_pemberkasan || '').includes(`[KONFIRMASI VENDOR: ${infoAksiVendor.kode}]`);
+
+    const blokCeklisVendor = infoAksiVendor.isAksiVendor
+      ? `
+        <div class="rounded-xl border border-amber-500/50 bg-amber-950/30 p-4 space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-400">Tindak Lanjut Diperlukan dari Vendor</div>
+          <label class="flex items-start gap-3 cursor-pointer select-none">
+            <input type="checkbox" id="vendor-check-progres" ${sudahPernahCeklis ? 'checked' : ''}
+              class="mt-0.5 h-5 w-5 rounded border-amber-500 bg-zinc-950 text-emerald-500 focus:ring-emerald-500" />
+            <div>
+              <div class="text-xs font-bold text-white">${infoAksiVendor.judulCeklis}</div>
+              <div class="mt-0.5 text-[11px] text-zinc-400">${infoAksiVendor.keterangan}</div>
+            </div>
+          </label>
+          <div>
+            <label class="text-zinc-400 text-[11px]">Keterangan Tambahan Vendor (Opsional, misal tgl kirim hardcopy / no resi)</label>
+            <input type="text" id="vendor-catatan-progres" value="${cleanVal(row.catatan_tambahan)}"
+              placeholder="Contoh: Hardcopy sudah diserahkan ke loket KU tgl 13/12/2026"
+              class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
+          </div>
+        </div>
+      `
+      : `
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 text-xs text-zinc-300">
+          ℹ️ Saat ini tagihan berada pada tahap <strong>${updateStatus}</strong> (${namaApprover}). Tidak ada tindak lanjut yang perlu diceklis dari sisi Vendor.
+        </div>
+      `;
+
+    form.innerHTML = `
+      <div class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Status Progres VIP Saat Ini</div>
+            <div class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Posisi Tindak Lanjut</div>
+            <div class="mt-0.5 text-xs font-extrabold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-[11px]">
+        <div><span class="text-zinc-500">Vendor:</span> <strong class="text-white">${cleanVal(row.vendor_name) || '-'}</strong></div>
+        <div><span class="text-zinc-500">No Kontrak:</span> <strong class="text-zinc-200 font-mono">${cleanVal(row.reference_agreement_no) || '-'}</strong></div>
+        <div><span class="text-zinc-500">Requestor PLN:</span> <strong class="text-zinc-200">${cleanVal(row.requestor) || '-'}</strong></div>
+        <div><span class="text-zinc-500">Nilai Tagihan:</span> <strong class="text-emerald-400">${formatRupiah(row.jumlah_tagihan_sesudah_ppn)}</strong></div>
+        <div class="md:col-span-2"><span class="text-zinc-500">Uraian:</span> <span class="text-zinc-300">${cleanVal(row.work_definition) || '-'}</span></div>
+      </div>
+
+      ${blokCeklisVendor}
+
+      <!-- GRAFIK GARIS WAKTU PROGRES KONTRAK -->
+      <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">📈 Grafik Garis Waktu Progres Tagihan</span>
+          <span class="text-[10px] text-zinc-500">Alur Pengajuan ➔ Selesai Terbayar</span>
+        </div>
+        <div class="h-44 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
+        <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-4 py-2 text-zinc-300">Tutup</button>
+        ${infoAksiVendor.isAksiVendor
+          ? `<button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500">Simpan Ceklis & Kirim Notif</button>`
+          : ''}
+      </div>
+    `;
+
+    renderGrafikTimelineKontrak(submissionNo, row);
+
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (!infoAksiVendor.isAksiVendor) { tutupEditModal(); return; }
+
+      const isChecked = document.getElementById('vendor-check-progres')?.checked;
+      if (!isChecked) {
+        alert('Silakan centang kotak konfirmasi progres terlebih dahulu sebelum menyimpan.');
+        return;
+      }
+
+      const ketVendor = (document.getElementById('vendor-catatan-progres')?.value || '').trim();
+      const labelKonfirmasi = `[KONFIRMASI VENDOR: ${infoAksiVendor.kode}] Sudah Berprogres (${new Date().toLocaleDateString('id-ID')})`;
+
+      const updates = {
+        status_pemberkasan: labelKonfirmasi,
+        catatan_tambahan: ketVendor || cleanVal(row.catatan_tambahan),
+        updated_by: userProfile.username,
+        updated_at: new Date().toISOString()
+      };
+
+      const perubahan = [];
+      if (cleanVal(row.status_pemberkasan) !== updates.status_pemberkasan) {
+        perubahan.push({ field: 'Konfirmasi Progres Vendor', lama: cleanVal(row.status_pemberkasan) || 'Belum dikonfirmasi', baru: labelKonfirmasi });
+      }
+      if (ketVendor && cleanVal(row.catatan_tambahan) !== ketVendor) {
+        perubahan.push({ field: 'Catatan Vendor', lama: cleanVal(row.catatan_tambahan), baru: ketVendor });
+      }
+
+      if (perubahan.length === 0) {
+        alert('Konfirmasi progres untuk tahap ini sudah tercatat sebelumnya.');
+        tutupEditModal();
+        return;
+      }
+
+      const { error } = await db.from('monitoring_vip_mbo').update(updates).eq('submission_number', submissionNo);
+      if (error) { alert('Gagal menyimpan konfirmasi: ' + error.message); return; }
+
+      const rowPreview = { ...row, ...updates };
+      await catatAuditLog('VIP', submissionNo, row.vendor_name, perubahan);
+      await muatSemuaData();
+      await kirimNotifUpdateVIPCerdas(row, rowPreview, perubahan);
+      tutupEditModal();
+    };
+
+    document.getElementById('edit-modal').classList.remove('hidden');
+    return;
+  }
+
+  // === TAMPILAN KHUSUS ROLE MANAJEMEN (EDIT LENGKAP + GRAFIK GARIS WAKTU KONTRAK) ===
   form.innerHTML = `
-    <div class="rounded-xl border border-sky-500/40 bg-sky-950/30 p-3.5 mb-3">
+    <div id="vip-modal-status-banner" class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3.5 mb-3 transition">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Update Status (BPM VIP)</div>
-          <div class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
+          <div id="vip-modal-bpm-status" class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
         </div>
         <div class="text-right">
           <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Status Approval (Tujuan Tindak Lanjut)</div>
-          <div class="mt-0.5 text-xs font-extrabold text-amber-200">${namaApprover}</div>
+          <div id="vip-modal-bpm-approver" class="mt-0.5 text-xs font-extrabold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
         </div>
       </div>
     </div>
@@ -290,23 +458,23 @@ function bukaModalEditVIP(submissionNo) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div>
         <label class="text-zinc-400">Requestor (User Submit)</label>
-        <input type="text" id="ed-vip-requestor" value="${cleanVal(row.requestor)}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
+        <input type="text" id="ed-vip-requestor" value="${cleanVal(row.requestor)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
         <label class="text-zinc-400">Status Approval (Tujuan)</label>
-        <input type="text" id="ed-vip-approval" value="${cleanVal(row.status_approval) || namaApprover}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-amber-300 font-semibold disabled:opacity-60" />
+        <input type="text" id="ed-vip-approval" value="${namaApprover}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-amber-300 font-semibold" />
       </div>
       <div>
         <label class="text-zinc-400">Vendor Name</label>
-        <input type="text" id="ed-vip-vendor" value="${cleanVal(row.vendor_name)}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
+        <input type="text" id="ed-vip-vendor" value="${cleanVal(row.vendor_name)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
         <label class="text-zinc-400">Jumlah Tagihan Sesudah PPN (Rp)</label>
-        <input type="number" id="ed-vip-nilai" value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
+        <input type="number" id="ed-vip-nilai" value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
         <label class="text-zinc-400">Latest Submission Status</label>
-        <input type="text" id="ed-vip-latest" value="${cleanVal(row.latest_submission_status)}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
+        <input type="text" id="ed-vip-latest" value="${cleanVal(row.latest_submission_status)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
         <label class="text-zinc-400">Hardcopy Submission Status</label>
@@ -314,10 +482,10 @@ function bukaModalEditVIP(submissionNo) {
       </div>
       <div>
         <label class="text-zinc-400">Tax Verification Status</label>
-        <input type="text" id="ed-vip-tax" value="${cleanVal(row.tax_verification_status)}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
+        <input type="text" id="ed-vip-tax" value="${cleanVal(row.tax_verification_status)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
-        <label class="text-zinc-400">Status Pemberkasan Vendor</label>
+        <label class="text-zinc-400">Status Pemberkasan / Konfirmasi Vendor</label>
         <select id="ed-vip-berkas" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white">
           <option value="${cleanVal(row.status_pemberkasan)}">${cleanVal(row.status_pemberkasan) || '-- Pilih Status Pemberkasan --'}</option>
           <option value="Lengkap & Sudah Diserahkan">Lengkap & Sudah Diserahkan</option>
@@ -331,35 +499,53 @@ function bukaModalEditVIP(submissionNo) {
       <label class="text-zinc-400">Catatan Progres / Keterangan Tambahan</label>
       <textarea id="ed-vip-catatan" rows="2" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white">${cleanVal(row.catatan_tambahan)}</textarea>
     </div>
+
+    <!-- GRAFIK GARIS WAKTU PROGRES KONTRAK -->
+    <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2 mt-2">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">📈 Grafik Garis Waktu Progres Tagihan</span>
+        <span class="text-[10px] text-zinc-500">Riwayat Perubahan Tahapan VIP</span>
+      </div>
+      <div class="h-44 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
+      <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
+    </div>
+
     <div class="flex justify-end gap-2 pt-3">
       <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-4 py-2 text-zinc-300">Batal</button>
       <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500">Simpan & Kirim Notif</button>
     </div>
   `;
 
+  renderGrafikTimelineKontrak(submissionNo, row);
+
+  ['ed-vip-berkas', 'ed-vip-latest', 'ed-vip-hardcopy', 'ed-vip-tax', 'ed-vip-requestor'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => perbaruiPreviewStatusModalVIP(row));
+  });
+
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const updates = {
+      requestor: document.getElementById('ed-vip-requestor').value.trim(),
+      vendor_name: document.getElementById('ed-vip-vendor').value.trim(),
+      jumlah_tagihan_sesudah_ppn: Number(document.getElementById('ed-vip-nilai').value) || 0,
+      latest_submission_status: document.getElementById('ed-vip-latest').value.trim(),
       hardcopy_submission_status: document.getElementById('ed-vip-hardcopy').value.trim(),
+      tax_verification_status: document.getElementById('ed-vip-tax').value.trim(),
       status_pemberkasan: document.getElementById('ed-vip-berkas').value.trim(),
       catatan_tambahan: document.getElementById('ed-vip-catatan').value.trim(),
       updated_by: userProfile.username,
       updated_at: new Date().toISOString()
     };
 
-    if (!isVendor) {
-      updates.requestor = document.getElementById('ed-vip-requestor').value.trim();
-      updates.vendor_name = document.getElementById('ed-vip-vendor').value.trim();
-      updates.jumlah_tagihan_sesudah_ppn = Number(document.getElementById('ed-vip-nilai').value) || 0;
-      updates.latest_submission_status = document.getElementById('ed-vip-latest').value.trim();
-      updates.tax_verification_status = document.getElementById('ed-vip-tax').value.trim();
-    }
-
     const rowPreview = { ...row, ...updates };
     const bpmBaru = tentukanStatusBPM(rowPreview);
-    updates.status_approval = !isVendor
-      ? (document.getElementById('ed-vip-approval').value.trim() || cariNamaStatusApproval(bpmBaru.updateStatus, rowPreview.requestor))
-      : cariNamaStatusApproval(bpmBaru.updateStatus, rowPreview.requestor);
+
+    if (bpmBaru.kategori === 'Terbayar') {
+      updates.status_approval = 'Selesai (Terbayar)';
+    } else {
+      updates.status_approval = document.getElementById('ed-vip-approval').value.trim() || cariNamaStatusApproval(bpmBaru.updateStatus, rowPreview.requestor);
+    }
 
     const perubahan = [];
     Object.keys(updates).forEach(k => {
@@ -619,7 +805,9 @@ async function prosesUploadVIP(event) {
       const bpm = tentukanStatusBPM({
         latest_submission_status: latestSt,
         hardcopy_submission_status: hardcopySt,
-        tax_verification_status: taxSt
+        tax_verification_status: taxSt,
+        status_pemberkasan: bacaTeksSel(row.getCell(19)),
+        tanggal_pembayaran: parseTanggalExcel(row.getCell(17))
       });
 
       mapUnik.set(subNo, {
@@ -710,7 +898,6 @@ async function prosesUploadAI(event) {
     const ws = wb.getWorksheet('UP3 MBO') || wb.worksheets[0];
     const mapUnik = new Map();
 
-    // Deteksi baris header dengan aman (menghindari elemen undefined di ExcelJS)
     let headerRowIdx = 1;
     for (let r = 1; r <= Math.min(10, ws.rowCount); r++) {
       const row = ws.getRow(r);
@@ -725,7 +912,6 @@ async function prosesUploadAI(event) {
       }
     }
 
-    // Pemetaan indeks kolom (1-based) secara aman
     const headerMap = {};
     ws.getRow(headerRowIdx).eachCell({ includeEmpty: false }, (cell, colNumber) => {
       const namaKolom = cleanVal(cell.value).toUpperCase().replace(/\s+/g, ' ');
