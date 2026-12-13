@@ -9,7 +9,6 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   const st = (updateStatus || '').trim().toLowerCase();
   const req = (requestor || '').trim().toLowerCase();
 
-  // Status khusus yang bukan di tangan pegawai unit
   if (st.includes('terbayar')) return 'Selesai (Terbayar)';
   if (st.includes('pengajuan tagihan oleh vendor')) return 'Vendor Pelaksana';
   if (st.includes('ditolak keuangan unit')) return 'Vendor (Revisi Keuangan Unit)';
@@ -21,7 +20,7 @@ function cariNamaStatusApproval(updateStatus, requestor) {
 
   const list = window.dataMasterApproval || [];
 
-  // Pertama: cari yang cocok persis antara Update Status DAN Requestor
+  // Cocok persis: Update Status + Requestor
   const exactMatch = list.find(m =>
     m.update_status.trim().toLowerCase() === st &&
     m.requestor_user.trim() !== '' &&
@@ -29,28 +28,31 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   );
   if (exactMatch) return exactMatch.status_approval;
 
-  // Kedua: cari aturan umum untuk Update Status tersebut (requestor kosong, misal MUP3 / Tax Admin / Asman KU)
+  // Aturan umum untuk Update Status tersebut (MUP3 / Tax Admin / Asman KU)
   const generalMatch = list.find(m =>
     m.update_status.trim().toLowerCase() === st &&
     m.requestor_user.trim() === ''
   );
   if (generalMatch) return generalMatch.status_approval;
 
-  // Fallback jika requestor ada tapi belum terdaftar di tabel master
   return requestor ? requestor.trim() : 'Menunggu Tindak Lanjut';
 }
 
-// 2. Logika Notifikasi Cerdas saat ada perubahan status VIP (oleh Vendor atau Manajemen)
+// 2. Logika Notifikasi Real-time saat Vendor atau Manajemen Update Status VIP
 async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   if (!perubahanList || perubahanList.length === 0) return;
 
-  const { updateStatus } = tentukanStatusBPM(rowBaru);
-  const approverName = cariNamaStatusApproval(updateStatus, rowBaru.requestor);
+  const bpmLama = tentukanStatusBPM(rowLama);
+  const bpmBaru = tentukanStatusBPM(rowBaru);
+  const updateStatus = bpmBaru.updateStatus;
+  const approverTujuan = cariNamaStatusApproval(updateStatus, rowBaru.requestor);
   const stLow = updateStatus.toLowerCase();
-  const devId = getDeviceId();
-  const waktuWib = new Date().toLocaleString('id-ID');
+  const waktuWib = new Date().toLocaleString('id-ID', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
 
-  // Daftar 4 status yang memicu notifikasi khusus ke VENDOR
+  // 4 status khusus yang juga wajib diketahui oleh Vendor
   const statusUntukVendor = [
     'pengajuan tagihan oleh vendor',
     'tagihan ditolak keuangan unit',
@@ -60,48 +62,54 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   ];
   const isNotifVendor = statusUntukVendor.some(s => stLow.includes(s));
 
-  // Hitung total tagihan tertunggak milik approver tersebut saat ini
+  // Hitung total berkas tertunggak di antrean Approver tujuan saat ini
   const semuaVip = window.dataVIP || [];
   const jumlahBerkasApprover = semuaVip.filter(r => {
     const bpm = tentukanStatusBPM(r);
     if (bpm.kategori === 'Terbayar') return false;
     const app = cariNamaStatusApproval(bpm.updateStatus, r.requestor);
-    return app.toLowerCase() === approverName.toLowerCase();
+    return app.toLowerCase() === approverTujuan.toLowerCase();
   }).length;
 
+  const isOlehVendor = userProfile.role === 'vendor';
+  const pengupdate = isOlehVendor
+    ? `${rowBaru.vendor_name || userProfile.username} (VENDOR)`
+    : `${userProfile.username} (MANAJEMEN)`;
+
   const rincianText = perubahanList
-    .map(p => `• <b>${p.field}</b>: <code>${p.lama || '-'}</code> ➔ <code>${p.baru || '-'}</code>`)
+    .map(p => `  • <b>${p.field}:</b> <code>${p.lama || '-'}</code> ➔ <code>${p.baru || '-'}</code>`)
     .join('\n');
 
-  let headerNotif = `🔔 <b>UPDATE PROGRES VIP - UP3 MUARA BUNGO</b>\n`;
-
-  if (isNotifVendor) {
-    headerNotif +=
-      `📣 <b>INFO UNTUK VENDOR (${rowBaru.vendor_name || '-'}):</b>\n` +
-      `Status tagihan saat ini: <b>${updateStatus}</b>. Mohon segera dilengkapi/ditindaklanjuti.\n\n`;
-  }
-
-  // Jika posisi tindak lanjut berada di Pegawai PLN (User / Asman / Tax / MUP3)
-  if (!stLow.includes('terbayar') && !stLow.includes('pengajuan tagihan oleh vendor') && !stLow.includes('pusat') && !stLow.includes('uid')) {
-    headerNotif +=
-      `👉 <b>TINDAK LANJUT APPROVAL KE: <u>${approverName}</u></b>\n` +
-      `📌 Menginfokan terdapat <b>${jumlahBerkasApprover} tagihan</b> di antrean VIP Saudara (<b>${approverName}</b>) yang belum ditindaklanjuti.\n\n`;
+  let blokTindakLanjut = '';
+  if (stLow.includes('terbayar')) {
+    blokTindakLanjut = `✅ <b>STATUS AKHIR:</b> Tagihan telah <b>TERBAYAR (LUNAS)</b>.`;
+  } else if (isNotifVendor) {
+    blokTindakLanjut =
+      `📣 <b>TINDAK LANJUT VENDOR (${rowBaru.vendor_name || 'Vendor'}):</b>\n` +
+      `Mohon segera melengkapi/memperbaiki berkas pada tahap <b>${updateStatus}</b>.`;
+  } else {
+    blokTindakLanjut =
+      `👉 <b>TAHAP SELANJUTNYA KEPADA: <u>${approverTujuan}</u></b>\n` +
+      `📌 Menginfokan ada <b>${jumlahBerkasApprover} tagihan</b> di antrean VIP Saudara (<b>${approverTujuan}</b>) yang belum ditindaklanjuti.`;
   }
 
   const pesanLengkap =
-    headerNotif +
+    `🔔 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `🧾 <b>No Submission:</b> <code>${rowBaru.submission_number}</code>\n` +
     `🏢 <b>Vendor:</b> ${rowBaru.vendor_name || '-'}\n` +
     `👤 <b>Requestor:</b> ${rowBaru.requestor || '-'}\n` +
-    `📊 <b>Status Akhir BPM:</b> ${updateStatus}\n` +
-    `✍️ <b>Diubah Oleh:</b> ${userProfile.username} (${userProfile.role.toUpperCase()})\n` +
-    `💻 <b>Device ID:</b> <code>${devId}</code> | 🕒 ${waktuWib} WIB\n\n` +
-    `<b>Detail Perubahan:</b>\n${rincianText}`;
+    `✍️ <b>Diupdate Oleh:</b> ${pengupdate}\n` +
+    `📊 <b>Status Saat Ini:</b> <b>${updateStatus}</b>\n` +
+    `🕒 <b>Waktu:</b> ${waktuWib} WIB\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `${blokTindakLanjut}\n\n` +
+    `<b>Rincian Perubahan:</b>\n${rincianText}`;
 
   await kirimNotifikasiTelegram(pesanLengkap);
 }
 
-// 3. Kirim Notifikasi Kolektif ke Telegram dari Tombol Grafik Progress User & Vendor
+// 3. Kirim Notifikasi Kolektif ke Telegram (Tanpa Rupiah & Format Lebih Rapi)
 async function kirimNotifKolektifTelegram(tipe) {
   const data = window.dataVIP || [];
   const belumLunas = data.filter(r => tentukanStatusBPM(r).kategori !== 'Terbayar');
@@ -115,23 +123,29 @@ async function kirimNotifKolektifTelegram(tipe) {
     return;
   }
 
-  const waktuWib = new Date().toLocaleString('id-ID');
+  const waktuWib = new Date().toLocaleString('id-ID', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
   let pesan = '';
 
   if (tipe === 'USER') {
-    // Kelompokkan tunggakan berdasarkan Nama Status Approval (Pegawai PLN)
     const mapUser = {};
     belumLunas.forEach(r => {
       const { updateStatus } = tentukanStatusBPM(r);
       const stLow = updateStatus.toLowerCase();
-      // Abaikan jika posisi masih di Vendor atau sudah di Pusat/UID
-      if (stLow.includes('pengajuan tagihan oleh vendor') || stLow.includes('ditolak keuangan') || stLow.includes('pusat') || stLow.includes('uid') || stLow.includes('menunggu pembayaran')) {
+      if (
+        stLow.includes('pengajuan tagihan oleh vendor') ||
+        stLow.includes('ditolak keuangan') ||
+        stLow.includes('pusat') ||
+        stLow.includes('uid') ||
+        stLow.includes('menunggu pembayaran')
+      ) {
         return;
       }
       const approver = cariNamaStatusApproval(updateStatus, r.requestor);
-      if (!mapUser[approver]) mapUser[approver] = { count: 0, nilai: 0, rincian: {} };
+      if (!mapUser[approver]) mapUser[approver] = { count: 0, rincian: {} };
       mapUser[approver].count += 1;
-      mapUser[approver].nilai += Number(r.jumlah_tagihan_sesudah_ppn) || 0;
       mapUser[approver].rincian[updateStatus] = (mapUser[approver].rincian[updateStatus] || 0) + 1;
     });
 
@@ -142,18 +156,21 @@ async function kirimNotifKolektifTelegram(tipe) {
     }
 
     const barisList = entries.map(([nama, info], i) => {
-      const det = Object.entries(info.rincian).map(([st, jml]) => `${st} (${jml})`).join(', ');
-      return `${i + 1}. <b>${nama}</b>: <b>${info.count} berkas</b> (${formatRupiah(info.nilai)})\n    └ <i>${det}</i>`;
-    }).join('\n');
+      const detBaris = Object.entries(info.rincian)
+        .map(([st, jml]) => `   • ${st}: <b>${jml} berkas</b>`)
+        .join('\n');
+      return `${i + 1}. <b>${nama}</b> — Total: <b>${info.count} berkas</b>\n${detBaris}`;
+    }).join('\n\n');
 
     pesan =
-      `📢 <b>REMINDER KOLEKTIF APPROVAL VIP — UP3 MUARA BUNGO</b>\n` +
-      `🕒 <b>Waktu:</b> ${waktuWib} WIB\n` +
-      `Mohon bantuan rekan-rekan User/Approver berikut untuk segera menindaklanjuti tagihan VIP yang belum selesai (di luar status Terbayar):\n\n` +
-      `${barisList}\n\n` +
-      `<i>Dikirim oleh: ${userProfile.username} via Dashboard Monitoring VIP</i>`;
+      `📢 <b>REMINDER APPROVAL VIP — UP3 MUARA BUNGO</b>\n` +
+      `🕒 <i>${waktuWib} WIB</i>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `Mohon bantuan rekan-rekan User/Approver berikut untuk segera menindaklanjuti antrean tagihan VIP yang belum selesai:\n\n` +
+      `${barisList}\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `<i>Dikirim oleh: ${userProfile.username}</i>`;
   } else {
-    // Kelompokkan bottleneck di sisi VENDOR (4 status vendor + proses pemberkasan)
     const mapVendor = {};
     belumLunas.forEach(r => {
       const { updateStatus, kategori } = tentukanStatusBPM(r);
@@ -165,9 +182,8 @@ async function kirimNotifKolektifTelegram(tipe) {
 
       if (!isBottleneckVendor) return;
       const vName = (r.vendor_name || 'Vendor Belum Terdefinisi').trim();
-      if (!mapVendor[vName]) mapVendor[vName] = { count: 0, nilai: 0, rincian: {} };
+      if (!mapVendor[vName]) mapVendor[vName] = { count: 0, rincian: {} };
       mapVendor[vName].count += 1;
-      mapVendor[vName].nilai += Number(r.jumlah_tagihan_sesudah_ppn) || 0;
       mapVendor[vName].rincian[updateStatus] = (mapVendor[vName].rincian[updateStatus] || 0) + 1;
     });
 
@@ -178,16 +194,20 @@ async function kirimNotifKolektifTelegram(tipe) {
     }
 
     const barisList = entries.map(([vName, info], i) => {
-      const det = Object.entries(info.rincian).map(([st, jml]) => `${st} (${jml})`).join(', ');
-      return `${i + 1}. <b>${vName}</b>: <b>${info.count} berkas</b> (${formatRupiah(info.nilai)})\n    └ <i>${det}</i>`;
-    }).join('\n');
+      const detBaris = Object.entries(info.rincian)
+        .map(([st, jml]) => `   • ${st}: <b>${jml} berkas</b>`)
+        .join('\n');
+      return `${i + 1}. <b>${vName}</b> — Total: <b>${info.count} berkas</b>\n${detBaris}`;
+    }).join('\n\n');
 
     pesan =
-      `⚠️ <b>REMINDER KOLEKTIF BERKAS VENDOR — UP3 MUARA BUNGO</b>\n` +
-      `🕒 <b>Waktu:</b> ${waktuWib} WIB\n` +
-      `Berikut daftar Vendor yang memiliki tagihan tertahan (Pengajuan Vendor / Hardcopy Belum Diterima di KU / Tagihan Ditolak):\n\n` +
-      `${barisList}\n\n` +
-      `<i>Mohon segera dilengkapi melalui Portal VIP. Dikirim oleh: ${userProfile.username}</i>`;
+      `⚠️ <b>REMINDER BERKAS VENDOR — UP3 MUARA BUNGO</b>\n` +
+      `🕒 <i>${waktuWib} WIB</i>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `Daftar Vendor dengan tagihan tertahan (Pengajuan Vendor / Hardcopy Belum Diterima di KU / Tagihan Ditolak):\n\n` +
+      `${barisList}\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `<i>Mohon segera dilengkapi melalui Portal VIP.\nDikirim oleh: ${userProfile.username}</i>`;
   }
 
   await kirimNotifikasiTelegram(pesan);
