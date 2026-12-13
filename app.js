@@ -33,8 +33,9 @@ function formatRupiah(angka) {
 
 function cleanVal(v) {
   if (v === null || v === undefined) return '';
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === 'object') {
-    if (v.result !== undefined) return String(v.result).trim();
+    if (v.result !== undefined) return cleanVal(v.result);
     if (v.text !== undefined) return String(v.text).trim();
     if (Array.isArray(v.richText)) return v.richText.map(t => t.text).join('').trim();
     return '';
@@ -45,6 +46,20 @@ function cleanVal(v) {
 
 function bacaTeksSel(cell) {
   return cleanVal(cell?.value);
+}
+
+function parseTanggalExcel(cell) {
+  const val = cell?.value;
+  if (!val) return null;
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  const str = cleanVal(val);
+  if (!str) return null;
+  // Format YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  // Format DD/MM/YYYY atau DD-MM-YYYY
+  const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return null;
 }
 
 setInterval(() => {
@@ -120,7 +135,6 @@ async function logoutSistem() {
 async function muatSemuaData() {
   if (!userProfile) return;
 
-  // Muat Master Approval & Data VIP secara bersamaan
   const [resMasterApp, resVip] = await Promise.all([
     db.from('master_approval_vip').select('*').order('id', { ascending: true }),
     db.from('monitoring_vip_mbo').select('*').order('submission_date', { ascending: false })
@@ -248,7 +262,6 @@ function tutupEditModal() {
   document.getElementById('edit-modal').classList.add('hidden');
 }
 
-// Modal Edit VIP (Menampilkan Nama Status Approval BPM & Tujuan Approver)
 function bukaModalEditVIP(submissionNo) {
   const row = window.dataVIP.find(r => r.submission_number === submissionNo);
   if (!row) return;
@@ -342,7 +355,6 @@ function bukaModalEditVIP(submissionNo) {
       updates.tax_verification_status = document.getElementById('ed-vip-tax').value.trim();
     }
 
-    // Hitung ulang Status Approval otomatis berdasarkan status & requestor terbaru
     const rowPreview = { ...row, ...updates };
     const bpmBaru = tentukanStatusBPM(rowPreview);
     updates.status_approval = !isVendor
@@ -368,7 +380,6 @@ function bukaModalEditVIP(submissionNo) {
   document.getElementById('edit-modal').classList.remove('hidden');
 }
 
-// Modal Edit AI (Khusus Manajemen)
 function bukaModalEditAI(noKontrak) {
   const row = window.dataAI.find(r => r.no_kontrak === noKontrak);
   if (!row) return;
@@ -621,12 +632,14 @@ async function prosesUploadVIP(event) {
         latest_submission_status: latestSt,
         hardcopy_submission_status: hardcopySt,
         tax_verification_status: taxSt,
+        submission_date: parseTanggalExcel(row.getCell(10)),
         invoice_no: bacaTeksSel(row.getCell(11)),
         reference_agreement_no: bacaTeksSel(row.getCell(12)),
         reference_agreement_name: bacaTeksSel(row.getCell(13)),
         work_definition: bacaTeksSel(row.getCell(14)),
         currency: bacaTeksSel(row.getCell(15)) || 'IDR',
         jumlah_tagihan_sesudah_ppn: Number(bacaTeksSel(row.getCell(16)).replace(/[^0-9.-]/g, '')) || 0,
+        tanggal_pembayaran: parseTanggalExcel(row.getCell(17)),
         sumber_dana: bacaTeksSel(row.getCell(18)),
         status_pemberkasan: bacaTeksSel(row.getCell(19)),
         catatan_tambahan: bacaTeksSel(row.getCell(20)),
@@ -664,14 +677,14 @@ async function downloadExcelAI(kosong = false) {
   const ws = wb.addWorksheet('UP3 MBO');
   ws.addRow([
     'NO', 'UNIT PRK', 'USER UNIT', 'NO PRK', 'PROGRAM UTAMA', 'JENIS', 'STATUS KONTRAK',
-    'TGL AWAL KONTRAK', 'TGL AKHIR KONTRAK', 'URAIAN PEKERJAAN', 'VENDOR', 'NO SAP VENDOR',
+    'NO KONTRAK', 'TGL AWAL KONTRAK', 'TGL AKHIR KONTRAK', 'URAIAN PEKERJAAN', 'VENDOR', 'NO SAP VENDOR',
     'NILAI KONTRAK', 'NILAI KONTRAK SETELAH AMANDEMEN', 'PROGRES FISIK (%)', 'NO BASTP',
     'TOTAL NILAI TAGIHAN', 'TOTAL REALISASI BAYAR', 'NILAI OUTSTANDING', 'PROSES VIP', 'STATUS BERKAS'
   ]);
   if (!kosong) {
     window.dataAI.forEach((r, idx) => ws.addRow([
       idx + 1, cleanVal(r.unit_prk), cleanVal(r.user_unit), cleanVal(r.no_prk), cleanVal(r.program_utama), cleanVal(r.jenis), cleanVal(r.status_kontrak),
-      r.tgl_awal_kontrak, r.tgl_akhir_kontrak, cleanVal(r.uraian_pekerjaan), cleanVal(r.vendor_name), cleanVal(r.nomor_sap_vendor),
+      cleanVal(r.no_kontrak), r.tgl_awal_kontrak, r.tgl_akhir_kontrak, cleanVal(r.uraian_pekerjaan), cleanVal(r.vendor_name), cleanVal(r.nomor_sap_vendor),
       Number(r.nilai_kontrak) || 0, Number(r.nilai_kontrak_setelah_amandemen) || 0,
       Number(r.progres_fisik_pct) || 0, cleanVal(r.bastp_nomor), Number(r.total_nilai_tagihan) || 0,
       Number(r.total_realisasi_bayar) || 0, Number(r.nilai_outstanding) || 0, cleanVal(r.proses_vip), cleanVal(r.status_berkas)
@@ -697,39 +710,100 @@ async function prosesUploadAI(event) {
     const ws = wb.getWorksheet('UP3 MBO') || wb.worksheets[0];
     const mapUnik = new Map();
 
+    // Deteksi baris header dengan aman (menghindari elemen undefined di ExcelJS)
     let headerRowIdx = 1;
-    ws.eachRow((row, rIdx) => {
-      const joined = row.values.map(v => cleanVal(v).toUpperCase()).join(' ');
-      if (joined.includes('PROGRAM UTAMA') || joined.includes('NO KONTRAK')) headerRowIdx = rIdx;
+    for (let r = 1; r <= Math.min(10, ws.rowCount); r++) {
+      const row = ws.getRow(r);
+      const teksBaris = [];
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        teksBaris.push(cleanVal(cell.value).toUpperCase());
+      });
+      const joined = teksBaris.join(' ');
+      if (joined.includes('PROGRAM UTAMA') || joined.includes('NO KONTRAK') || joined.includes('URAIAN PEKERJAAN')) {
+        headerRowIdx = r;
+        break;
+      }
+    }
+
+    // Pemetaan indeks kolom (1-based) secara aman
+    const headerMap = {};
+    ws.getRow(headerRowIdx).eachCell({ includeEmpty: false }, (cell, colNumber) => {
+      const namaKolom = cleanVal(cell.value).toUpperCase().replace(/\s+/g, ' ');
+      if (namaKolom) headerMap[namaKolom] = colNumber;
     });
 
-    const headers = ws.getRow(headerRowIdx).values.map(v => cleanVal(v).toUpperCase());
-    const colIdx = (nama) => headers.findIndex(h => h.includes(nama));
+    const cariKolom = (kataKunciArr, fallbackIdx) => {
+      for (const kw of kataKunciArr) {
+        const ketemu = Object.keys(headerMap).find(h => h.includes(kw));
+        if (ketemu) return headerMap[ketemu];
+      }
+      return fallbackIdx;
+    };
+
+    const cUnitPrk = cariKolom(['UNIT PRK'], 2);
+    const cUserUnit = cariKolom(['USER UNIT'], 3);
+    const cNoPrk = cariKolom(['NO PRK', 'PRK'], 4);
+    const cProgram = cariKolom(['PROGRAM UTAMA'], 5);
+    const cJenis = cariKolom(['JENIS'], 6);
+    const cStatusKontrak = cariKolom(['STATUS KONTRAK'], 7);
+    const cNoKontrak = cariKolom(['NO KONTRAK', 'NOMOR KONTRAK'], 8);
+    const cTglAwal = cariKolom(['TGL AWAL', 'TANGGAL AWAL'], 9);
+    const cTglAkhir = cariKolom(['TGL AKHIR', 'TANGGAL AKHIR'], 10);
+    const cUraian = cariKolom(['URAIAN PEKERJAAN', 'URAIAN'], 11);
+    const cVendor = cariKolom(['VENDOR'], 12);
+    const cSapVendor = cariKolom(['NO SAP', 'SAP VENDOR'], 13);
+    const cNilaiKontrak = cariKolom(['NILAI KONTRAK'], 14);
+    const cAmandemen = cariKolom(['AMANDEMEN'], 15);
+    const cProgresFisik = cariKolom(['PROGRES FISIK', 'FISIK'], 16);
+    const cBastp = cariKolom(['BASTP'], 17);
+    const cTotalTagihan = cariKolom(['TOTAL NILAI TAGIHAN', 'NILAI TAGIHAN'], 18);
+    const cRealisasiBayar = cariKolom(['REALISASI BAYAR'], 19);
+    const cOutstanding = cariKolom(['OUTSTANDING'], 20);
+    const cProsesVip = cariKolom(['PROSES VIP'], 21);
+    const cStatusBerkas = cariKolom(['STATUS BERKAS'], 22);
 
     ws.eachRow((row, rIdx) => {
       if (rIdx <= headerRowIdx) return;
-      const noKontrak = bacaTeksSel(row.getCell(colIdx('NO KONTRAK') > 0 ? colIdx('NO KONTRAK') : 8));
-      if (!noKontrak) return;
+      const noKontrak = bacaTeksSel(row.getCell(cNoKontrak));
+      if (!noKontrak || noKontrak.toUpperCase() === 'NO KONTRAK') return;
+
+      const nilaiKontrak = Number(bacaTeksSel(row.getCell(cNilaiKontrak)).replace(/[^0-9.-]/g, '')) || 0;
+      const nilaiAmandemen = Number(bacaTeksSel(row.getCell(cAmandemen)).replace(/[^0-9.-]/g, '')) || nilaiKontrak;
+      const totalTagihan = Number(bacaTeksSel(row.getCell(cTotalTagihan)).replace(/[^0-9.-]/g, '')) || 0;
+      const realisasiBayar = Number(bacaTeksSel(row.getCell(cRealisasiBayar)).replace(/[^0-9.-]/g, '')) || 0;
+      const outstandingExcel = Number(bacaTeksSel(row.getCell(cOutstanding)).replace(/[^0-9.-]/g, ''));
 
       mapUnik.set(noKontrak, {
         no_kontrak: noKontrak,
-        no_prk: bacaTeksSel(row.getCell(colIdx('PRK') > 0 ? colIdx('PRK') : 4)),
-        program_utama: bacaTeksSel(row.getCell(colIdx('PROGRAM UTAMA') > 0 ? colIdx('PROGRAM UTAMA') : 5)),
-        jenis: bacaTeksSel(row.getCell(colIdx('JENIS') > 0 ? colIdx('JENIS') : 6)) || 'Murni',
-        status_kontrak: bacaTeksSel(row.getCell(colIdx('STATUS KONTRAK') > 0 ? colIdx('STATUS KONTRAK') : 7)) || 'TERKONTRAK',
-        uraian_pekerjaan: bacaTeksSel(row.getCell(colIdx('URAIAN') > 0 ? colIdx('URAIAN') : 11)),
-        vendor_name: bacaTeksSel(row.getCell(colIdx('VENDOR') > 0 ? colIdx('VENDOR') : 12)),
-        nilai_kontrak: Number(bacaTeksSel(row.getCell(colIdx('NILAI KONTRAK') > 0 ? colIdx('NILAI KONTRAK') : 14)).replace(/[^0-9.-]/g, '')) || 0,
-        nilai_kontrak_setelah_amandemen: Number(bacaTeksSel(row.getCell(colIdx('AMANDEMEN') > 0 ? colIdx('AMANDEMEN') : 17)).replace(/[^0-9.-]/g, '')) || 0,
-        total_nilai_tagihan: Number(bacaTeksSel(row.getCell(colIdx('TOTAL NILAI TAGIHAN') > 0 ? colIdx('TOTAL NILAI TAGIHAN') : 22)).replace(/[^0-9.-]/g, '')) || 0,
-        total_realisasi_bayar: Number(bacaTeksSel(row.getCell(colIdx('REALISASI BAYAR') > 0 ? colIdx('REALISASI BAYAR') : 23)).replace(/[^0-9.-]/g, '')) || 0,
-        proses_vip: bacaTeksSel(row.getCell(colIdx('PROSES VIP') > 0 ? colIdx('PROSES VIP') : 28)),
-        status_berkas: bacaTeksSel(row.getCell(colIdx('STATUS BERKAS') > 0 ? colIdx('STATUS BERKAS') : 31)),
+        unit_prk: bacaTeksSel(row.getCell(cUnitPrk)),
+        user_unit: bacaTeksSel(row.getCell(cUserUnit)),
+        no_prk: bacaTeksSel(row.getCell(cNoPrk)),
+        program_utama: bacaTeksSel(row.getCell(cProgram)),
+        jenis: bacaTeksSel(row.getCell(cJenis)) || 'Murni',
+        status_kontrak: bacaTeksSel(row.getCell(cStatusKontrak)) || 'TERKONTRAK',
+        tgl_awal_kontrak: parseTanggalExcel(row.getCell(cTglAwal)),
+        tgl_akhir_kontrak: parseTanggalExcel(row.getCell(cTglAkhir)),
+        uraian_pekerjaan: bacaTeksSel(row.getCell(cUraian)),
+        vendor_name: bacaTeksSel(row.getCell(cVendor)),
+        nomor_sap_vendor: bacaTeksSel(row.getCell(cSapVendor)),
+        nilai_kontrak: nilaiKontrak,
+        nilai_kontrak_setelah_amandemen: nilaiAmandemen,
+        progres_fisik_pct: Number(bacaTeksSel(row.getCell(cProgresFisik)).replace(/[^0-9.-]/g, '')) || 0,
+        bastp_nomor: bacaTeksSel(row.getCell(cBastp)),
+        total_nilai_tagihan: totalTagihan,
+        total_realisasi_bayar: realisasiBayar,
+        nilai_outstanding: !isNaN(outstandingExcel) && outstandingExcel > 0 ? outstandingExcel : Math.max(0, nilaiAmandemen - realisasiBayar),
+        proses_vip: bacaTeksSel(row.getCell(cProsesVip)),
+        status_berkas: bacaTeksSel(row.getCell(cStatusBerkas)),
         updated_by: userProfile.username
       });
     });
 
     const rowsToUpsert = Array.from(mapUnik.values());
+    if (rowsToUpsert.length === 0) {
+      throw new Error('Tidak ditemukan baris data kontrak yang valid. Pastikan kolom NO KONTRAK terisi.');
+    }
+
     for (let i = 0; i < rowsToUpsert.length; i += 100) {
       const { error } = await db.from('monitoring_ai_mbo').upsert(rowsToUpsert.slice(i, i + 100), { onConflict: 'no_kontrak' });
       if (error) throw error;
