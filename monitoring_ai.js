@@ -20,7 +20,6 @@ function setFilterStatusAI(status) {
   renderDashboardAI();
 }
 
-// Normalisasi penulisan Program Utama agar tidak terpecah karena huruf besar/kecil
 function normalisasiNamaProgram(nama) {
   const clean = (nama || 'Lainnya').trim().replace(/\s+/g, ' ');
   return clean
@@ -33,7 +32,6 @@ function normalisasiNamaProgram(nama) {
 function renderDashboardAI() {
   const allData = window.dataAI || [];
 
-  // Isi opsi dropdown Program Utama & Vendor secara dinamis
   const selProg = document.getElementById('filter-ai-program');
   const selVend = document.getElementById('filter-ai-vendor');
   if (selProg && selProg.options.length <= 1 && allData.length > 0) {
@@ -86,6 +84,7 @@ function renderDashboardAI() {
     const stKontrak = (r.status_kontrak || '').toUpperCase();
     const prog = normalisasiNamaProgram(r.program_utama);
     const proses = (r.proses_vip || '').trim();
+    const isSudahTerbayar = proses.toLowerCase().includes('terbayar');
 
     if (stKontrak.includes('TERKONTRAK')) countTerkontrak++;
 
@@ -101,7 +100,6 @@ function renderDashboardAI() {
     const outItem = Math.max(0, kontrak - bayar);
     totalOutstanding += outItem;
 
-    // Agregasi Program Utama
     if (!mapProgram[prog]) {
       mapProgram[prog] = { kontrak: 0, bayar: 0, tagihan: 0, fisikSum: 0, count: 0 };
     }
@@ -111,13 +109,12 @@ function renderDashboardAI() {
     mapProgram[prog].fisikSum += Number(r.progres_fisik_pct) || 0;
     mapProgram[prog].count += 1;
 
-    // Agregasi Volume Proses VIP
     if (!proses) mapProsesVip['Belum Masuk VIP (Blanks)'] += 1;
     else if (mapProsesVip[proses] !== undefined) mapProsesVip[proses] += 1;
     else mapProsesVip[proses] = (mapProsesVip[proses] || 0) + 1;
 
-    // Deteksi Peringatan H-14 Akhir Kontrak
-    if (r.tgl_akhir_kontrak && outItem > 0) {
+    // Peringatan H-14 Akhir Kontrak: HANYA untuk kontrak yang Proses VIP-nya BELUM Terbayar
+    if (r.tgl_akhir_kontrak && outItem > 0 && !isSudahTerbayar) {
       const tglAkhir = new Date(r.tgl_akhir_kontrak);
       const diffDays = Math.ceil((tglAkhir - today) / (1000 * 60 * 60 * 24));
       if (diffDays <= 14) {
@@ -135,7 +132,7 @@ function renderDashboardAI() {
       ).join(' | ');
       warnBox.innerHTML = `
         <div class="rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-2">
-          <span>🚨 <strong>PERINGATAN MASA KONTRAK AI:</strong> Terdapat <strong>${kontrakMendekatiAkhir.length} kontrak</strong> belum lunas mendekati/melewati tanggal akhir (${topList}).</span>
+          <span>🚨 <strong>PERINGATAN MASA KONTRAK AI:</strong> Terdapat <strong>${kontrakMendekatiAkhir.length} kontrak</strong> belum lunas (di luar status Terbayar) mendekati/melewati tanggal akhir (${topList}).</span>
           <button onclick="bukaHalaman('ai-list', 'BELUM_TERBAYAR')" class="shrink-0 rounded bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white">Cek Kontrak</button>
         </div>
       `;
@@ -332,8 +329,9 @@ function renderTabelAI() {
     const bayar = Number(r.total_realisasi_bayar) || 0;
     const out = Math.max(0, kontrak - bayar);
     const proses = (r.proses_vip || '').trim();
+    const isSudahTerbayar = proses.toLowerCase().includes('terbayar');
 
-    if (aiJenisSubFilter === 'BELUM_TERBAYAR' && out <= 0) return false;
+    if (aiJenisSubFilter === 'BELUM_TERBAYAR' && (out <= 0 || isSudahTerbayar)) return false;
     if (fJenis !== 'ALL' && (r.jenis || '').toLowerCase() !== fJenis.toLowerCase()) return false;
     if (fProses === 'BLANKS' && proses !== '') return false;
     if (fProses !== 'ALL' && fProses !== 'BLANKS' && proses !== fProses) return false;
