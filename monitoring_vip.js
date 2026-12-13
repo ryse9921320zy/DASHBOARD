@@ -1,5 +1,5 @@
 // ============================================================================
-// MODUL MONITORING VIP, GRAFIK VENDOR & USER APPROVER, SERTA 32 ATURAN BPM
+// MODUL MONITORING VIP, GRAFIK VENDOR & USER APPROVER, PANEL VENDOR, & 32 BPM
 // ============================================================================
 
 const MATRIX_BPM_VIP = [
@@ -45,6 +45,18 @@ function tentukanStatusBPM(row) {
   const l = (row.latest_submission_status || '').trim();
   const h = (row.hardcopy_submission_status || '').trim();
   const t = (row.tax_verification_status || '').trim();
+  const berkas = (row.status_pemberkasan || '').trim().toLowerCase();
+  const tglBayar = (row.tanggal_pembayaran || '').trim();
+
+  if (
+    berkas.includes('terbayar') ||
+    berkas.includes('lunas') ||
+    l.toLowerCase().includes('lunas') ||
+    l.toLowerCase().includes('terbayar') ||
+    tglBayar !== ''
+  ) {
+    return { updateStatus: 'Terbayar', kategori: 'Terbayar' };
+  }
 
   const exact = MATRIX_BPM_VIP.find(m =>
     m.latest.toLowerCase() === l.toLowerCase() &&
@@ -64,6 +76,137 @@ function tentukanStatusBPM(row) {
   }
 
   return { updateStatus, kategori };
+}
+
+// Panel Khusus Vendor di Sebelah Kanan Bawah Dashboard (Menggantikan Grafik User Approver)
+function renderPanelAksiKhususVendor(data) {
+  const canvasVendor = document.getElementById('chartVipVendor');
+  if (!canvasVendor) return;
+
+  // Cari kartu pembungkus grafik vendor dan grid induknya
+  const cardVendor = canvasVendor.closest('.rounded-2xl, .rounded-xl');
+  const gridInduk = cardVendor ? cardVendor.parentElement : null;
+  if (!gridInduk) return;
+
+  let panelVendor = document.getElementById('vendor-action-radar-card');
+
+  // Jika bukan role vendor, hapus panel ini jika ada
+  if (!userProfile || userProfile.role !== 'vendor') {
+    if (panelVendor) panelVendor.remove();
+    return;
+  }
+
+  if (!panelVendor) {
+    panelVendor = document.createElement('div');
+    panelVendor.id = 'vendor-action-radar-card';
+    panelVendor.className = 'rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 flex flex-col justify-between';
+    gridInduk.appendChild(panelVendor);
+  }
+
+  let cntPengajuan = 0;
+  let cntHardcopy = 0;
+  let cntTolakUnit = 0;
+  let cntTolakPusat = 0;
+  const daftarAksi = [];
+
+  data.forEach(r => {
+    const { updateStatus, kategori } = tentukanStatusBPM(r);
+    if (kategori === 'Terbayar') return;
+
+    const stLow = updateStatus.toLowerCase();
+    const aksiInfo = typeof cekTahapAksiVendor === 'function'
+      ? cekTahapAksiVendor(updateStatus)
+      : { isAksiVendor: false, kode: '' };
+
+    if (stLow.includes('pengajuan tagihan oleh vendor')) cntPengajuan++;
+    else if (stLow.includes('hardcopy belum diterima di ku')) cntHardcopy++;
+    else if (stLow.includes('ditolak keuangan unit')) cntTolakUnit++;
+    else if (stLow.includes('ditolak keuangan pusat')) cntTolakPusat++;
+
+    if (aksiInfo.isAksiVendor) {
+      const sudahCeklis = (r.status_pemberkasan || '').includes(`[KONFIRMASI VENDOR: ${aksiInfo.kode}]`);
+      daftarAksi.push({
+        subNo: r.submission_number,
+        kontrak: r.reference_agreement_no || '-',
+        uraian: r.work_definition || '-',
+        nilai: Number(r.jumlah_tagihan_sesudah_ppn) || 0,
+        status: updateStatus,
+        sudahCeklis,
+        prioritas: stLow.includes('ditolak') ? 1 : (stLow.includes('hardcopy') ? 2 : 3)
+      });
+    }
+  });
+
+  daftarAksi.sort((a, b) => (a.sudahCeklis === b.sudahCeklis ? a.prioritas - b.prioritas : (a.sudahCeklis ? 1 : -1)));
+
+  const listHtml = daftarAksi.length === 0
+    ? `<div class="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-5 text-center text-xs text-emerald-300">
+         ✅ Semua tagihan Anda sedang diproses di internal PLN. Tidak ada berkas yang tertahan di sisi Vendor.
+       </div>`
+    : daftarAksi.map(item => `
+        <div class="rounded-xl border ${item.sudahCeklis ? 'border-emerald-500/30 bg-zinc-950/50' : 'border-amber-500/40 bg-zinc-950/90'} p-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-mono text-[11px] font-bold text-white">${item.subNo}</span>
+              <span class="rounded px-2 py-0.5 text-[10px] font-bold ${item.status.toLowerCase().includes('ditolak') ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">
+                ${item.status}
+              </span>
+              ${item.sudahCeklis ? `<span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">☑️ Sudah Diceklis</span>` : ''}
+            </div>
+            <div class="mt-1 truncate text-[11px] text-zinc-400" title="${item.uraian}">${item.uraian}</div>
+            <div class="mt-0.5 text-[10px] text-zinc-500">Kontrak: <span class="font-mono text-zinc-300">${item.kontrak}</span> • Nilai: <strong class="text-emerald-400">${formatRupiah(item.nilai)}</strong></div>
+          </div>
+          <button onclick="bukaModalEditVIP('${item.subNo}')"
+            class="shrink-0 rounded-lg ${item.sudahCeklis ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700' : 'bg-amber-500 text-zinc-950 hover:bg-amber-400'} px-3 py-1.5 text-[11px] font-extrabold transition">
+            ${item.sudahCeklis ? 'Lihat Timeline' : '☑️ Ceklis Progres'}
+          </button>
+        </div>
+      `).join('');
+
+  panelVendor.innerHTML = `
+    <div>
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">RADAR TINDAK LANJUT VENDOR</div>
+          <h3 class="text-base font-bold text-white">Antrean Berkas yang Perlu Aksi Anda</h3>
+          <p class="text-xs text-zinc-400">Pantau 4 pos berkas di sisi vendor & centang konfirmasi jika sudah selesai diproses</p>
+        </div>
+        <span class="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-300">
+          ${daftarAksi.filter(d => !d.sudahCeklis).length} Perlu Aksi
+        </span>
+      </div>
+
+      <!-- Ringkasan 4 Pos Tindak Lanjut Vendor -->
+      <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
+          <div class="text-[10px] text-zinc-400">Pengajuan Vendor</div>
+          <div class="mt-0.5 text-lg font-extrabold text-sky-400">${cntPengajuan}</div>
+        </div>
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
+          <div class="text-[10px] text-zinc-400">Hardcopy Blm di KU</div>
+          <div class="mt-0.5 text-lg font-extrabold text-amber-400">${cntHardcopy}</div>
+        </div>
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
+          <div class="text-[10px] text-zinc-400">Ditolak Keu Unit</div>
+          <div class="mt-0.5 text-lg font-extrabold text-rose-400">${cntTolakUnit}</div>
+        </div>
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
+          <div class="text-[10px] text-zinc-400">Ditolak Keu Pusat</div>
+          <div class="mt-0.5 text-lg font-extrabold text-rose-500">${cntTolakPusat}</div>
+        </div>
+      </div>
+
+      <!-- Daftar Tagihan Prioritas untuk Diceklis -->
+      <div class="mt-3 max-h-60 overflow-y-auto space-y-2 pr-1">
+        ${listHtml}
+      </div>
+    </div>
+
+    <div class="mt-3 pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-400">
+      <span>Klik <strong class="text-amber-300">Ceklis Progres</strong> untuk membuka timeline & kirim notif</span>
+      <button onclick="bukaHalaman('vip-list', 'ALL')" class="font-bold text-sky-400 hover:underline">Lihat Semua Transaksi →</button>
+    </div>
+  `;
 }
 
 function renderDashboardVIP() {
@@ -86,7 +229,6 @@ function renderDashboardVIP() {
 
     totalTagihan += nilai;
 
-    // 1. Agregasi per Vendor
     if (!mapVendor[vName]) {
       mapVendor[vName] = { Terbayar: 0, 'Verifikasi Pusat': 0, 'Proses Unit / Tax / Hardcopy': 0, 'Reject / Revisi': 0, totalNilai: 0, detailStatus: {} };
     }
@@ -94,7 +236,6 @@ function renderDashboardVIP() {
     mapVendor[vName].totalNilai += nilai;
     mapVendor[vName].detailStatus[updateStatus] = (mapVendor[vName].detailStatus[updateStatus] || 0) + 1;
 
-    // 2. Agregasi per User Approver (hanya yang masih berada di antrean pegawai/unit, bukan Selesai Terbayar)
     if (kategori !== 'Terbayar' && !approverName.toLowerCase().includes('vendor') && !approverName.toLowerCase().includes('pusat') && !approverName.toLowerCase().includes('uid')) {
       if (!mapUserApprover[approverName]) {
         mapUserApprover[approverName] = { 'Proses Unit / Tax / Hardcopy': 0, 'Verifikasi Pusat': 0, 'Reject / Revisi': 0, totalBerkas: 0, detailStatus: {} };
@@ -122,7 +263,6 @@ function renderDashboardVIP() {
   document.getElementById('vip-card-reject-count').textContent = rejectCount;
   document.getElementById('vip-card-reject-rp').textContent = `${formatRupiah(rejectRp)} Perlu Perbaikan`;
 
-  // === GRAFIK 1: PROGRESS PER VENDOR ===
   const vendorLabels = Object.keys(mapVendor).sort((a, b) => mapVendor[b].totalNilai - mapVendor[a].totalNilai);
   const containerVendor = document.getElementById('vip-vendor-chart-container');
   if (containerVendor) containerVendor.style.height = `${Math.max(320, vendorLabels.length * 40)}px`;
@@ -173,7 +313,9 @@ function renderDashboardVIP() {
     }
   });
 
-  // === GRAFIK 2: PROGRESS USER APPROVER (YANG BELUM SELESAI) ===
+  // Render Panel Radar Tindak Lanjut di sebelah kanan bawah khusus untuk User Vendor
+  renderPanelAksiKhususVendor(data);
+
   const userLabels = Object.keys(mapUserApprover).sort((a, b) => mapUserApprover[b].totalBerkas - mapUserApprover[a].totalBerkas);
   const containerUser = document.getElementById('vip-user-chart-container');
   if (containerUser) containerUser.style.height = `${Math.max(320, userLabels.length * 42)}px`;
@@ -221,7 +363,6 @@ function renderDashboardVIP() {
     });
   }
 
-  // Isi dropdown filter vendor & approver di halaman tabel VIP
   const selVendor = document.getElementById('vip-filter-vendor');
   if (selVendor) {
     const prev = selVendor.value;
@@ -310,7 +451,7 @@ function renderTabelVIP() {
           </button>
         </td>
         <td class="p-2.5"><span class="rounded border px-2 py-0.5 text-[10px] font-semibold ${badgeColor}">${updateStatus}</span></td>
-        <td class="p-2.5 font-bold text-amber-300">${approverName}</td>
+        <td class="p-2.5 font-bold ${kategori === 'Terbayar' ? 'text-emerald-400' : 'text-amber-300'}">${approverName}</td>
         <td class="p-2.5 text-zinc-300">${r.requestor || '-'}</td>
         <td class="p-2.5 font-mono text-white">${r.submission_number || '-'}</td>
         <td class="p-2.5 text-zinc-300">${r.transaction_type || '-'}</td>
