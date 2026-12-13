@@ -1,9 +1,59 @@
 // ============================================================================
-// MODUL APPROVAL VIP, CEKLIS PROGRES VENDOR, TIMELINE KONTRAK & TELEGRAM
+// MODUL APPROVAL VIP, CEKLIS VENDOR, TIMELINE BPM ROKET & TELEGRAM
 // ============================================================================
 
 window.dataMasterApproval = [];
 let chartTimelineKontrakInstance = null;
+
+// Urutan resmi 15 tahapan unik Update Status dari Tabel 32 Aturan BPM VIP
+const URUTAN_UPDATE_STATUS_BPM = [
+  "Dokumen Tagihan Dibatalkan",
+  "Tagihan Ditolak keuangan Unit",
+  "Tagihan Ditolak keuangan Pusat",
+  "Pengajuan Tagihan Oleh Vendor",
+  "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)",
+  "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)",
+  "Persetujuan User Perlu Di periksa kembali",
+  "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)",
+  "Verifikasi TAX Admin (KU)",
+  "Menunggu Persetujuan MUP3",
+  "Hardcopy Belum diterima di KU",
+  "Menunggu Persetujuan Harcopy (User TL Keu)",
+  "Persetujuan Asman KU",
+  "Menunggu Verifikasi PLN Pusat",
+  "Menunggu Approval UID",
+  "Menunggu Pembayaran",
+  "Terbayar"
+];
+
+// Pemetaan otomatis 1 Update Status -> pasangan Latest, Hardcopy, dan Tax sesuai tabel
+function dapatkanPasanganKolomBPM(targetUpdateStatus) {
+  const targetLow = (targetUpdateStatus || '').trim().toLowerCase();
+  const barisCocok = MATRIX_BPM_VIP.find(m => m.update.trim().toLowerCase() === targetLow);
+  if (barisCocok) {
+    return {
+      updateStatus: barisCocok.update,
+      latest: barisCocok.latest,
+      hardcopy: barisCocok.hardcopy,
+      tax: barisCocok.tax
+    };
+  }
+  return { updateStatus: targetUpdateStatus, latest: targetUpdateStatus, hardcopy: '', tax: '' };
+}
+
+function indeksTahapBPM(updateStatusText) {
+  const low = (updateStatusText || '').trim().toLowerCase();
+  const idx = URUTAN_UPDATE_STATUS_BPM.findIndex(u => u.toLowerCase() === low);
+  if (idx !== -1) return idx;
+  if (low.includes('terbayar') || low.includes('lunas')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Terbayar');
+  if (low.includes('menunggu pembayaran')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Menunggu Pembayaran');
+  if (low.includes('pusat')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Menunggu Verifikasi PLN Pusat');
+  if (low.includes('tax')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Verifikasi TAX Admin (KU)');
+  if (low.includes('hardcopy belum diterima')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Hardcopy Belum diterima di KU');
+  if (low.includes('ditolak keuangan pusat')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Tagihan Ditolak keuangan Pusat');
+  if (low.includes('ditolak keuangan unit')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Tagihan Ditolak keuangan Unit');
+  return 3; // Default: Pengajuan Tagihan Oleh Vendor
+}
 
 // 1. Cek apakah status VIP berada di 4 tahap yang memerlukan aksi Vendor
 function cekTahapAksiVendor(updateStatus) {
@@ -75,13 +125,27 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   return requestor ? requestor.trim() : 'Menunggu Tindak Lanjut';
 }
 
-// 3. Render Grafik Garis Waktu (Timeline Progres) untuk Kontrak/Submission Tertentu
-async function renderGrafikTimelineKontrak(submissionNo, row) {
+// Membuat elemen canvas ikon Roket 🚀 untuk titik ujung grafik timeline
+function buatIkonRoketCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 30;
+  c.height = 30;
+  const ctx = c.getContext('2d');
+  ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🚀', 15, 16);
+  return c;
+}
+
+// 3. Render Grafik Garis Waktu (Mengacu ke Kolom Update Status BPM + Roket 🚀 Interaktif)
+async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStatus = null) {
   const canvas = document.getElementById('chartTimelineKontrak');
   const listLogEl = document.getElementById('timeline-kontrak-riwayat');
   if (!canvas) return;
 
-  // Ambil riwayat audit khusus untuk submission_number ini dari Supabase
+  const isManajemen = userProfile && userProfile.role === 'manajemen';
+
   const { data: logs } = await db
     .from('audit_log_mbo')
     .select('*')
@@ -89,54 +153,57 @@ async function renderGrafikTimelineKontrak(submissionNo, row) {
     .eq('record_key', submissionNo)
     .order('created_at', { ascending: true });
 
-  const tahapanUrut = [
-    '1. Pengajuan Vendor',
-    '2. Revisi / Ditolak',
-    '3. Proses Unit / Tax / Hardcopy',
-    '4. Verifikasi Pusat / MUP3',
-    '5. Terbayar (Lunas)'
-  ];
-
-  const skorTahap = (teksStatus) => {
-    const low = (teksStatus || '').toLowerCase();
-    if (low.includes('terbayar') || low.includes('lunas')) return 5;
-    if (low.includes('pusat') || low.includes('mup3') || low.includes('uid') || low.includes('menunggu pembayaran')) return 4;
-    if (low.includes('ditolak') || low.includes('reject') || low.includes('perlu diperiksa') || low.includes('perlu diperbaharui')) return 2;
-    if (low.includes('pengajuan tagihan oleh vendor')) return 1;
-    return 3;
-  };
-
   const titikWaktu = [];
-  const titikSkor = [];
-  const titikLabelStatus = [];
+  const titikIndexY = [];
+  const titikTooltip = [];
 
-  // Titik awal dari Submission Date
+  // Titik awal pengajuan
   const tglAwal = row.submission_date
     ? new Date(row.submission_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
-    : 'Awal Pengajuan';
+    : 'Awal';
   titikWaktu.push(tglAwal);
-  titikSkor.push(1);
-  titikLabelStatus.push('Pengajuan Awal Tagihan');
+  titikIndexY.push(indeksTahapBPM('Pengajuan Tagihan Oleh Vendor'));
+  titikTooltip.push('Pengajuan Tagihan Oleh Vendor (Awal Masuk)');
 
-  // Titik-titik riwayat perubahan dari audit_log_mbo
+  // Titik riwayat perubahan dari audit log
   (logs || []).forEach(l => {
+    const fLow = (l.field_diubah || '').toLowerCase();
+    if (!['update_status', 'latest_submission_status', 'hardcopy_submission_status', 'tax_verification_status', 'status_pemberkasan'].includes(fLow)) {
+      return;
+    }
     const wkt = new Date(l.created_at).toLocaleString('id-ID', {
       day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
     });
-    const nilai = l.nilai_baru || l.field_diubah;
+    const statusTerkait = fLow === 'update_status' ? l.nilai_baru : tentukanStatusBPM({
+      ...row,
+      [l.field_diubah]: l.nilai_baru
+    }).updateStatus;
+
     titikWaktu.push(wkt);
-    titikSkor.push(skorTahap(nilai));
-    titikLabelStatus.push(`${l.field_diubah}: ${nilai} (oleh ${l.diubah_oleh})`);
+    titikIndexY.push(indeksTahapBPM(statusTerkait));
+    titikTooltip.push(`${statusTerkait} (oleh ${l.diubah_oleh})`);
   });
 
-  // Titik posisi terakhir saat ini
+  // Titik ujung terkini (Ikon Roket 🚀)
   const bpmSaatIni = tentukanStatusBPM(row);
-  const wktKini = row.updated_at
-    ? new Date(row.updated_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : 'Saat Ini';
-  titikWaktu.push(`Terkini (${wktKini})`);
-  titikSkor.push(skorTahap(bpmSaatIni.updateStatus));
-  titikLabelStatus.push(`Status Akhir: ${bpmSaatIni.updateStatus}`);
+  const statusAkhir = overrideUpdateStatus || bpmSaatIni.updateStatus;
+  const wktKini = overrideUpdateStatus
+    ? 'Preview Baru 🚀'
+    : (row.updated_at
+        ? new Date(row.updated_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : 'Terkini');
+
+  titikWaktu.push(wktKini);
+  titikIndexY.push(indeksTahapBPM(statusAkhir));
+  titikTooltip.push(
+    isManajemen
+      ? `🚀 POSISI SAAT INI: ${statusAkhir} (Klik ikon roket untuk majukan/ubah tahap!)`
+      : `🚀 POSISI SAAT INI: ${statusAkhir}`
+  );
+
+  const ikonRoket = buatIkonRoketCanvas();
+  const pointStyles = titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? ikonRoket : 'circle'));
+  const pointRadii = titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? 14 : 4));
 
   if (chartTimelineKontrakInstance) chartTimelineKontrakInstance.destroy();
   chartTimelineKontrakInstance = new Chart(canvas.getContext('2d'), {
@@ -144,28 +211,40 @@ async function renderGrafikTimelineKontrak(submissionNo, row) {
     data: {
       labels: titikWaktu,
       datasets: [{
-        label: 'Tahapan Progres VIP',
-        data: titikSkor,
+        label: 'Update Status BPM',
+        data: titikIndexY,
         borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.18)',
+        backgroundColor: 'rgba(16, 185, 129, 0.16)',
         borderWidth: 2.5,
-        pointBackgroundColor: titikSkor.map(s => (s === 2 ? '#f43f5e' : (s === 5 ? '#10b981' : '#38bdf8'))),
+        pointStyle: pointStyles,
+        pointRadius: pointRadii,
+        pointHoverRadius: titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? 17 : 6)),
+        pointBackgroundColor: '#38bdf8',
         pointBorderColor: '#ffffff',
-        pointBorderWidth: 1.5,
-        pointRadius: 5,
-        pointHoverRadius: 7,
         fill: true,
-        tension: 0.25
+        tension: 0.2
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      onClick: (evt, elements) => {
+        if (!isManajemen) return;
+        // Jika pengguna mengklik titik ujung (ikon roket 🚀) atau area ujung grafik, buka pemilih Update Status
+        if (elements.length > 0 && elements[0].index === titikIndexY.length - 1) {
+          bukaPemilihRoketBPM();
+        }
+      },
+      onHover: (evt, elements) => {
+        if (!isManajemen) return;
+        const isRocket = elements.length > 0 && elements[0].index === titikIndexY.length - 1;
+        evt.native.target.style.cursor = isRocket ? 'pointer' : 'default';
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            label: (ctx) => titikLabelStatus[ctx.dataIndex] || tahapanUrut[ctx.parsed.y - 1]
+            label: (ctx) => titikTooltip[ctx.dataIndex] || URUTAN_UPDATE_STATUS_BPM[ctx.parsed.y]
           }
         }
       },
@@ -175,14 +254,18 @@ async function renderGrafikTimelineKontrak(submissionNo, row) {
           ticks: { color: '#a1a1aa', font: { size: 9 } }
         },
         y: {
-          min: 1,
-          max: 5,
-          grid: { color: '#27272a' },
+          min: 0,
+          max: URUTAN_UPDATE_STATUS_BPM.length - 1,
+          grid: { color: 'rgba(39, 39, 42, 0.7)' },
           ticks: {
             stepSize: 1,
+            autoSkip: false,
             color: '#d4d4d8',
-            font: { size: 9 },
-            callback: (val) => tahapanUrut[val - 1] || ''
+            font: { size: 8.5 },
+            callback: (val) => {
+              const label = URUTAN_UPDATE_STATUS_BPM[val] || '';
+              return label.length > 42 ? label.slice(0, 40) + '...' : label;
+            }
           }
         }
       }
@@ -191,7 +274,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row) {
 
   if (listLogEl) {
     if (!logs || logs.length === 0) {
-      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perubahan status tercatat pada sistem.</div>`;
+      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perpindahan status tercatat. ${isManajemen ? 'Klik ikon 🚀 di ujung grafik untuk memperbarui tahap.' : ''}</div>`;
     } else {
       listLogEl.innerHTML = logs.slice().reverse().map(l => `
         <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1.5 text-[11px]">
@@ -205,6 +288,44 @@ async function renderGrafikTimelineKontrak(submissionNo, row) {
       `).join('');
     }
   }
+}
+
+// Membuka/menutup panel cepat saat Ikon Roket 🚀 diklik
+function bukaPemilihRoketBPM() {
+  const panel = document.getElementById('roket-quick-updater-panel');
+  if (!panel) return;
+  panel.classList.toggle('hidden');
+  const sel = document.getElementById('roket-target-update-status');
+  if (sel && !panel.classList.contains('hidden')) sel.focus();
+}
+
+// Menerapkan Update Status dari pilihan Roket 🚀 -> otomatis isi Latest, Hardcopy, Tax & pindahkan Roket!
+function terapkanPilihanRoketBPM(rowAsli) {
+  const sel = document.getElementById('roket-target-update-status');
+  if (!sel || !sel.value) return;
+
+  const pasangan = dapatkanPasanganKolomBPM(sel.value);
+  const elLatest = document.getElementById('ed-vip-latest');
+  const elHardcopy = document.getElementById('ed-vip-hardcopy');
+  const elTax = document.getElementById('ed-vip-tax');
+  const elBerkas = document.getElementById('ed-vip-berkas');
+
+  if (elLatest) elLatest.value = pasangan.latest;
+  if (elHardcopy) elHardcopy.value = pasangan.hardcopy;
+  if (elTax) elTax.value = pasangan.tax;
+
+  if (elBerkas && pasangan.updateStatus.toLowerCase() === 'terbayar') {
+    elBerkas.value = 'Selesai / Terbayar';
+  }
+
+  // Perbarui banner status & gambar ulang grafik dengan posisi Roket 🚀 baru
+  if (typeof perbaruiPreviewStatusModalVIP === 'function') {
+    perbaruiPreviewStatusModalVIP(rowAsli, pasangan.updateStatus);
+  }
+  renderGrafikTimelineKontrak(rowAsli.submission_number, rowAsli, pasangan.updateStatus);
+
+  const panel = document.getElementById('roket-quick-updater-panel');
+  if (panel) panel.classList.add('hidden');
 }
 
 // 4. Logika Notifikasi Real-time saat Vendor Ceklis Progres atau Manajemen Update Status VIP
@@ -243,7 +364,6 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   if (stLow.includes('terbayar')) {
     blokTindakLanjut = `✅ <b>STATUS AKHIR:</b> Tagihan telah <b>TERBAYAR (LUNAS)</b>.`;
   } else if (isOlehVendor) {
-    // Vendor baru saja menceklis progres -> informasikan ke Pegawai/Approver PLN terkait untuk tindak lanjut verifikasi
     const targetVerifikator = rowBaru.requestor ? rowBaru.requestor : approverTujuan;
     blokTindakLanjut =
       `☑️ <b>KONFIRMASI PROGRES DARI VENDOR:</b> Vendor telah menceklis penyelesaian pada tahap <b>${updateStatus}</b>.\n` +
@@ -259,13 +379,13 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   }
 
   const pesanLengkap =
-    `🔔 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
+    `🚀 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `🧾 <b>No Submission:</b> <code>${rowBaru.submission_number}</code>\n` +
     `🏢 <b>Vendor:</b> ${rowBaru.vendor_name || '-'}\n` +
     `👤 <b>Requestor:</b> ${rowBaru.requestor || '-'}\n` +
     `✍️ <b>Diupdate Oleh:</b> ${pengupdate}\n` +
-    `📊 <b>Status Saat Ini:</b> <b>${updateStatus}</b>\n` +
+    `📊 <b>Update Status:</b> <b>${updateStatus}</b>\n` +
     `🕒 <b>Waktu:</b> ${waktuWib} WIB\n` +
     `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `${blokTindakLanjut}\n\n` +
