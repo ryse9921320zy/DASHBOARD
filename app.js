@@ -17,7 +17,6 @@ window.dataAI = [];
 let dataAuditLog = [];
 let dataUploadHistory = [];
 
-// Generate atau ambil Device ID unik perangkat browser ini
 function getDeviceId() {
   let devId = localStorage.getItem('mbo_device_id');
   if (!devId) {
@@ -32,7 +31,6 @@ function formatRupiah(angka) {
   return 'Rp ' + num.toLocaleString('id-ID');
 }
 
-// Pembersih teks aman untuk mencegah nilai [object Object]
 function cleanVal(v) {
   if (v === null || v === undefined) return '';
   if (typeof v === 'object') {
@@ -49,7 +47,6 @@ function bacaTeksSel(cell) {
   return cleanVal(cell?.value);
 }
 
-// Jam Digital Real-time
 setInterval(() => {
   const el = document.getElementById('live-clock');
   if (el) {
@@ -104,7 +101,6 @@ async function muatProfilUser(userId, email) {
   document.getElementById('info-vendor').textContent = data.role === 'vendor' ? `Khusus: ${data.vendor_name}` : 'Akses Penuh Manajemen';
   document.getElementById('info-device').textContent = `Device: ${devId}`;
 
-  // Isolasi tampilan khusus Vendor: sembunyikan seluruh elemen manajemen-only
   const isVendor = data.role === 'vendor';
   document.querySelectorAll('.manajemen-only').forEach(el => {
     el.style.display = isVendor ? 'none' : '';
@@ -124,14 +120,18 @@ async function logoutSistem() {
 async function muatSemuaData() {
   if (!userProfile) return;
 
-  // 1. Muat Data VIP (Otomatis terfilter oleh RLS Supabase jika role = vendor)
-  const resVip = await db.from('monitoring_vip_mbo').select('*').order('submission_date', { ascending: false });
+  // Muat Master Approval & Data VIP secara bersamaan
+  const [resMasterApp, resVip] = await Promise.all([
+    db.from('master_approval_vip').select('*').order('id', { ascending: true }),
+    db.from('monitoring_vip_mbo').select('*').order('submission_date', { ascending: false })
+  ]);
+
+  if (!resMasterApp.error) window.dataMasterApproval = resMasterApp.data || [];
   if (!resVip.error) window.dataVIP = resVip.data || [];
 
   renderDashboardVIP();
   renderTabelVIP();
 
-  // 2. Muat Data AI, Audit Log & Upload History (Khusus Manajemen)
   if (userProfile.role === 'manajemen') {
     const [resAi, resLog, resHist] = await Promise.all([
       db.from('monitoring_ai_mbo').select('*').order('no_urut', { ascending: true }),
@@ -146,6 +146,7 @@ async function muatSemuaData() {
     renderTabelAI();
     renderLogsheet();
     renderUploadHistory();
+    if (typeof renderTabelMasterApproval === 'function') renderTabelMasterApproval();
   }
 
   document.getElementById('sync-time').textContent = 'Sync: ' + new Date().toLocaleTimeString('id-ID');
@@ -179,7 +180,7 @@ function bukaDashboardAI() {
 }
 
 function bukaHalaman(page, subFilter = 'ALL') {
-  ['dashboard', 'vip-list', 'ai-list', 'logsheet', 'template', 'bpm'].forEach(v => {
+  ['dashboard', 'vip-list', 'ai-list', 'logsheet', 'template', 'master-approval', 'bpm'].forEach(v => {
     const sec = document.getElementById(`view-${v}`);
     if (sec) sec.classList.add('hidden');
   });
@@ -197,6 +198,8 @@ function bukaHalaman(page, subFilter = 'ALL') {
     const selJenis = document.getElementById('ai-table-filter-jenis');
     if (selJenis && (subFilter === 'Murni' || subFilter === 'Lanjutan')) selJenis.value = subFilter;
     renderTabelAI();
+  } else if (page === 'master-approval') {
+    renderTabelMasterApproval();
   }
 }
 
@@ -219,7 +222,7 @@ async function kirimNotifikasiTelegram(pesanHtml) {
   }
 }
 
-async function catatAuditDanNotif(modul, recordKey, vendorName, perubahanList) {
+async function catatAuditLog(modul, recordKey, vendorName, perubahanList) {
   if (perubahanList.length === 0) return;
   const devId = getDeviceId();
   const ua = navigator.userAgent.slice(0, 100);
@@ -239,44 +242,20 @@ async function catatAuditDanNotif(modul, recordKey, vendorName, perubahanList) {
   }));
 
   await db.from('audit_log_mbo').insert(rowsLog);
-
-  const rincianText = perubahanList.map(p => `• <b>${p.field}</b>: <code>${p.lama || '-'}</code> ➔ <code>${p.baru || '-'}</code>`).join('\n');
-  const waktuWib = new Date().toLocaleString('id-ID');
-  const pesanTg =
-    `🔔 <b>UPDATE MONITORING ${modul} - UP3 MUARA BUNGO</b>\n` +
-    `📌 <b>No Ref:</b> <code>${recordKey}</code>\n` +
-    `🏢 <b>Vendor:</b> ${vendorName || '-'}\n` +
-    `👤 <b>Oleh:</b> ${userProfile.username} (${userProfile.role.toUpperCase()})\n` +
-    `💻 <b>Device ID:</b> <code>${devId}</code>\n` +
-    `🕒 <b>Waktu:</b> ${waktuWib} WIB\n\n` +
-    `<b>Perubahan Data:</b>\n${rincianText}`;
-
-  await kirimNotifikasiTelegram(pesanTg);
 }
 
 function tutupEditModal() {
   document.getElementById('edit-modal').classList.add('hidden');
 }
 
-// Modal Edit VIP (Menampilkan Nama Status Approval BPM & Posisi Approver saat ini)
+// Modal Edit VIP (Menampilkan Nama Status Approval BPM & Tujuan Approver)
 function bukaModalEditVIP(submissionNo) {
   const row = window.dataVIP.find(r => r.submission_number === submissionNo);
   if (!row) return;
 
   const isVendor = userProfile.role === 'vendor';
   const { updateStatus } = tentukanStatusBPM(row);
-
-  // Tentukan nama/posisi Approver berdasarkan Status BPM
-  const lowSt = updateStatus.toLowerCase();
-  let posisiApproval = 'Vendor Pelaksana';
-  if (lowSt.includes('terbayar')) posisiApproval = 'Selesai (Keuangan Pusat — Lunas)';
-  else if (lowSt.includes('pusat')) posisiApproval = 'Keuangan Pusat';
-  else if (lowSt.includes('uid')) posisiApproval = 'Approval UID S2JB';
-  else if (lowSt.includes('mup3')) posisiApproval = 'Manager UP3 (MUP3)';
-  else if (lowSt.includes('asman')) posisiApproval = 'Asman Terkait / Asman KU';
-  else if (lowSt.includes('tax')) posisiApproval = 'Tax Admin (Keuangan Unit)';
-  else if (lowSt.includes('user tl') || lowSt.includes('persetujuan user')) posisiApproval = 'User TL / Pengawas Pekerjaan';
-  else if (lowSt.includes('hardcopy')) posisiApproval = 'Loket Keuangan Unit (KU)';
+  const namaApprover = cariNamaStatusApproval(updateStatus, row.requestor);
 
   document.getElementById('edit-modal-title').textContent = `Edit Transaksi VIP: ${submissionNo}`;
   const form = document.getElementById('edit-modal-form');
@@ -285,17 +264,25 @@ function bukaModalEditVIP(submissionNo) {
     <div class="rounded-xl border border-sky-500/40 bg-sky-950/30 p-3.5 mb-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Nama Status Approval (BPM VIP)</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Update Status (BPM VIP)</div>
           <div class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
         </div>
         <div class="text-right">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Posisi / Approver Saat Ini</div>
-          <div class="mt-0.5 text-xs font-bold text-amber-200">${posisiApproval}</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Status Approval (Tujuan Tindak Lanjut)</div>
+          <div class="mt-0.5 text-xs font-extrabold text-amber-200">${namaApprover}</div>
         </div>
       </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div>
+        <label class="text-zinc-400">Requestor (User Submit)</label>
+        <input type="text" id="ed-vip-requestor" value="${cleanVal(row.requestor)}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
+      </div>
+      <div>
+        <label class="text-zinc-400">Status Approval (Tujuan)</label>
+        <input type="text" id="ed-vip-approval" value="${cleanVal(row.status_approval) || namaApprover}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-amber-300 font-semibold disabled:opacity-60" />
+      </div>
       <div>
         <label class="text-zinc-400">Vendor Name</label>
         <input type="text" id="ed-vip-vendor" value="${cleanVal(row.vendor_name)}" ${isVendor ? 'disabled' : ''} class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white disabled:opacity-50" />
@@ -348,11 +335,19 @@ function bukaModalEditVIP(submissionNo) {
     };
 
     if (!isVendor) {
+      updates.requestor = document.getElementById('ed-vip-requestor').value.trim();
       updates.vendor_name = document.getElementById('ed-vip-vendor').value.trim();
       updates.jumlah_tagihan_sesudah_ppn = Number(document.getElementById('ed-vip-nilai').value) || 0;
       updates.latest_submission_status = document.getElementById('ed-vip-latest').value.trim();
       updates.tax_verification_status = document.getElementById('ed-vip-tax').value.trim();
     }
+
+    // Hitung ulang Status Approval otomatis berdasarkan status & requestor terbaru
+    const rowPreview = { ...row, ...updates };
+    const bpmBaru = tentukanStatusBPM(rowPreview);
+    updates.status_approval = !isVendor
+      ? (document.getElementById('ed-vip-approval').value.trim() || cariNamaStatusApproval(bpmBaru.updateStatus, rowPreview.requestor))
+      : cariNamaStatusApproval(bpmBaru.updateStatus, rowPreview.requestor);
 
     const perubahan = [];
     Object.keys(updates).forEach(k => {
@@ -364,9 +359,10 @@ function bukaModalEditVIP(submissionNo) {
     const { error } = await db.from('monitoring_vip_mbo').update(updates).eq('submission_number', submissionNo);
     if (error) { alert('Gagal menyimpan: ' + error.message); return; }
 
-    await catatAuditDanNotif('VIP', submissionNo, row.vendor_name, perubahan);
-    tutupEditModal();
+    await catatAuditLog('VIP', submissionNo, rowPreview.vendor_name, perubahan);
     await muatSemuaData();
+    await kirimNotifUpdateVIPCerdas(row, rowPreview, perubahan);
+    tutupEditModal();
   };
 
   document.getElementById('edit-modal').classList.remove('hidden');
@@ -469,7 +465,16 @@ function bukaModalEditAI(noKontrak) {
     const { error } = await db.from('monitoring_ai_mbo').update(updates).eq('no_kontrak', noKontrak);
     if (error) { alert('Gagal menyimpan AI: ' + error.message); return; }
 
-    await catatAuditDanNotif('AI', noKontrak, updates.vendor_name, perubahan);
+    await catatAuditLog('AI', noKontrak, updates.vendor_name, perubahan);
+    if (perubahan.length > 0) {
+      const rincianText = perubahan.map(p => `• <b>${p.field}</b>: <code>${p.lama || '-'}</code> ➔ <code>${p.baru || '-'}</code>`).join('\n');
+      await kirimNotifikasiTelegram(
+        `🔔 <b>UPDATE MONITORING AI - UP3 MUARA BUNGO</b>\n` +
+        `📌 <b>No Kontrak:</b> <code>${noKontrak}</code>\n` +
+        `🏢 <b>Vendor:</b> ${updates.vendor_name}\n` +
+        `👤 <b>Oleh:</b> ${userProfile.username}\n\n${rincianText}`
+      );
+    }
     tutupEditModal();
     await muatSemuaData();
   };
@@ -477,7 +482,7 @@ function bukaModalEditAI(noKontrak) {
   document.getElementById('edit-modal').classList.remove('hidden');
 }
 
-// ==================== RENDER LOGSHEET AUDIT & TEMPLATE ====================
+// ==================== RENDER LOGSHEET & TEMPLATE ====================
 
 function renderLogsheet() {
   const kw = (document.getElementById('logsheet-search')?.value || '').toLowerCase();
@@ -544,7 +549,7 @@ async function downloadUlangHistoris(historyId) {
   a.click();
 }
 
-// ==================== EKSPOR & IMPOR EXCEL VIP & AI ====================
+// ==================== EKSPOR & IMPOR EXCEL VIP (21 KOLOM) & AI ====================
 
 async function downloadExcelVIP(kosong = false) {
   const wb = new ExcelJS.Workbook();
@@ -554,16 +559,20 @@ async function downloadExcelVIP(kosong = false) {
     'Dirpek', 'Latest Submission Status', 'Hardcopy Submission Status', 'Tax Verification Status',
     'Submission Date', 'Invoice No', 'Reference Agreement No', 'Reference Agreement Name',
     'Work Definition', 'Currency', 'Jumlah Tagihan Sesudah PPN', 'Tanggal Pembayaran',
-    'Sumber Dana', 'Status Pemberkasan', 'Catatan Tambahan'
+    'Sumber Dana', 'Status Pemberkasan', 'Catatan Tambahan', 'Status Approval'
   ]);
   if (!kosong) {
-    window.dataVIP.forEach(r => ws.addRow([
-      cleanVal(r.submission_number), cleanVal(r.transaction_type), cleanVal(r.vendor_name), cleanVal(r.requestor), cleanVal(r.pihak_berkontrak),
-      cleanVal(r.dirpek), cleanVal(r.latest_submission_status), cleanVal(r.hardcopy_submission_status), cleanVal(r.tax_verification_status),
-      r.submission_date, cleanVal(r.invoice_no), cleanVal(r.reference_agreement_no), cleanVal(r.reference_agreement_name),
-      cleanVal(r.work_definition), cleanVal(r.currency), Number(r.jumlah_tagihan_sesudah_ppn) || 0, r.tanggal_pembayaran,
-      cleanVal(r.sumber_dana), cleanVal(r.status_pemberkasan), cleanVal(r.catatan_tambahan)
-    ]));
+    window.dataVIP.forEach(r => {
+      const bpm = tentukanStatusBPM(r);
+      const appName = cleanVal(r.status_approval) || cariNamaStatusApproval(bpm.updateStatus, r.requestor);
+      ws.addRow([
+        cleanVal(r.submission_number), cleanVal(r.transaction_type), cleanVal(r.vendor_name), cleanVal(r.requestor), cleanVal(r.pihak_berkontrak),
+        cleanVal(r.dirpek), cleanVal(r.latest_submission_status), cleanVal(r.hardcopy_submission_status), cleanVal(r.tax_verification_status),
+        r.submission_date, cleanVal(r.invoice_no), cleanVal(r.reference_agreement_no), cleanVal(r.reference_agreement_name),
+        cleanVal(r.work_definition), cleanVal(r.currency), Number(r.jumlah_tagihan_sesudah_ppn) || 0, r.tanggal_pembayaran,
+        cleanVal(r.sumber_dana), cleanVal(r.status_pemberkasan), cleanVal(r.catatan_tambahan), appName
+      ]);
+    });
   }
   const buf = await wb.xlsx.writeBuffer();
   const a = document.createElement('a');
@@ -577,7 +586,7 @@ async function prosesUploadVIP(event) {
   if (!file) return;
   const banner = document.getElementById('upload-banner');
   banner.classList.remove('hidden');
-  banner.textContent = '⏳ Membaca & mengunggah file VIP...';
+  banner.textContent = '⏳ Membaca & mengunggah file VIP (memetakan Status Approval otomatis)...';
 
   try {
     const wb = new ExcelJS.Workbook();
@@ -589,16 +598,29 @@ async function prosesUploadVIP(event) {
       if (rowNumber === 1) return;
       const subNo = bacaTeksSel(row.getCell(1));
       if (!subNo) return;
+
+      const reqName = bacaTeksSel(row.getCell(4));
+      const latestSt = bacaTeksSel(row.getCell(7));
+      const hardcopySt = bacaTeksSel(row.getCell(8));
+      const taxSt = bacaTeksSel(row.getCell(9));
+      const approvalExcel = bacaTeksSel(row.getCell(21));
+
+      const bpm = tentukanStatusBPM({
+        latest_submission_status: latestSt,
+        hardcopy_submission_status: hardcopySt,
+        tax_verification_status: taxSt
+      });
+
       mapUnik.set(subNo, {
         submission_number: subNo,
         transaction_type: bacaTeksSel(row.getCell(2)),
         vendor_name: bacaTeksSel(row.getCell(3)),
-        requestor: bacaTeksSel(row.getCell(4)),
+        requestor: reqName,
         pihak_berkontrak: bacaTeksSel(row.getCell(5)) || 'UID S2JB',
         dirpek: bacaTeksSel(row.getCell(6)) || 'UID S2JB (UP3 Muara Bungo)',
-        latest_submission_status: bacaTeksSel(row.getCell(7)),
-        hardcopy_submission_status: bacaTeksSel(row.getCell(8)),
-        tax_verification_status: bacaTeksSel(row.getCell(9)),
+        latest_submission_status: latestSt,
+        hardcopy_submission_status: hardcopySt,
+        tax_verification_status: taxSt,
         invoice_no: bacaTeksSel(row.getCell(11)),
         reference_agreement_no: bacaTeksSel(row.getCell(12)),
         reference_agreement_name: bacaTeksSel(row.getCell(13)),
@@ -608,6 +630,7 @@ async function prosesUploadVIP(event) {
         sumber_dana: bacaTeksSel(row.getCell(18)),
         status_pemberkasan: bacaTeksSel(row.getCell(19)),
         catatan_tambahan: bacaTeksSel(row.getCell(20)),
+        status_approval: approvalExcel || cariNamaStatusApproval(bpm.updateStatus, reqName),
         updated_by: userProfile.username
       });
     });
@@ -627,7 +650,7 @@ async function prosesUploadVIP(event) {
       file_data_json: rowsToUpsert
     }]);
 
-    banner.textContent = `✅ Berhasil mengimpor ${rowsToUpsert.length} data VIP dari "${file.name}".`;
+    banner.textContent = `✅ Berhasil mengimpor ${rowsToUpsert.length} data VIP beserta Status Approval dari "${file.name}".`;
     await muatSemuaData();
   } catch (err) {
     banner.textContent = `❌ Gagal upload VIP: ${err.message}`;
