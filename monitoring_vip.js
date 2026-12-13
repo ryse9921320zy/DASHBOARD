@@ -1,5 +1,5 @@
 // ============================================================================
-// MODUL MONITORING VIP & PEMETAAN 32 STATUS BPM UP3 MUARA BUNGO
+// MODUL MONITORING VIP, GRAFIK VENDOR & USER APPROVER, SERTA 32 ATURAN BPM
 // ============================================================================
 
 const MATRIX_BPM_VIP = [
@@ -8,7 +8,7 @@ const MATRIX_BPM_VIP = [
   { no: 3, update: "Menunggu Pembayaran", latest: "Tagihan sudah Diverifikasi di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 4, update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 5, update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 6, update: "Menunggu Persetujuan Hardcopy (User TL Keu)", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 6, update: "Menunggu Persetujuan Harcopy (User TL Keu)", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 7, update: "Menunggu Persetujuan MUP3", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 8, update: "Menunggu Verifikasi PLN Pusat", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 9, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sudah Disubmit", hardcopy: "", tax: "" },
@@ -38,15 +38,14 @@ const MATRIX_BPM_VIP = [
 ];
 
 let chartVipVendorInstance = null;
+let chartVipUserInstance = null;
 let vipSubFilterAktif = 'ALL';
 
-// Pemetaan otomatis 3 kolom status VIP menjadi Update Status & Kategori BPM
 function tentukanStatusBPM(row) {
   const l = (row.latest_submission_status || '').trim();
   const h = (row.hardcopy_submission_status || '').trim();
   const t = (row.tax_verification_status || '').trim();
 
-  // Cari kecocokan persis di matriks 32 aturan
   const exact = MATRIX_BPM_VIP.find(m =>
     m.latest.toLowerCase() === l.toLowerCase() &&
     (m.hardcopy === '' || m.hardcopy.toLowerCase() === h.toLowerCase()) &&
@@ -75,19 +74,35 @@ function renderDashboardVIP() {
   let rejectRp = 0, rejectCount = 0;
 
   const mapVendor = {};
+  const mapUserApprover = {};
 
   data.forEach(r => {
     const nilai = Number(r.jumlah_tagihan_sesudah_ppn) || 0;
     const { updateStatus, kategori } = tentukanStatusBPM(r);
     const vName = (r.vendor_name || 'Internal / Non-Vendor').trim();
+    const approverName = typeof cariNamaStatusApproval === 'function'
+      ? cariNamaStatusApproval(updateStatus, r.requestor)
+      : (r.status_approval || r.requestor || 'Belum Terpetakan');
 
     totalTagihan += nilai;
+
+    // 1. Agregasi per Vendor
     if (!mapVendor[vName]) {
       mapVendor[vName] = { Terbayar: 0, 'Verifikasi Pusat': 0, 'Proses Unit / Tax / Hardcopy': 0, 'Reject / Revisi': 0, totalNilai: 0, detailStatus: {} };
     }
     mapVendor[vName][kategori] += 1;
     mapVendor[vName].totalNilai += nilai;
     mapVendor[vName].detailStatus[updateStatus] = (mapVendor[vName].detailStatus[updateStatus] || 0) + 1;
+
+    // 2. Agregasi per User Approver (hanya yang masih berada di antrean pegawai/unit, bukan Selesai Terbayar)
+    if (kategori !== 'Terbayar' && !approverName.toLowerCase().includes('vendor') && !approverName.toLowerCase().includes('pusat') && !approverName.toLowerCase().includes('uid')) {
+      if (!mapUserApprover[approverName]) {
+        mapUserApprover[approverName] = { 'Proses Unit / Tax / Hardcopy': 0, 'Verifikasi Pusat': 0, 'Reject / Revisi': 0, totalBerkas: 0, detailStatus: {} };
+      }
+      mapUserApprover[approverName][kategori] = (mapUserApprover[approverName][kategori] || 0) + 1;
+      mapUserApprover[approverName].totalBerkas += 1;
+      mapUserApprover[approverName].detailStatus[updateStatus] = (mapUserApprover[approverName].detailStatus[updateStatus] || 0) + 1;
+    }
 
     if (kategori === 'Terbayar') { lunasRp += nilai; lunasCount++; }
     else if (kategori === 'Verifikasi Pusat') { pusatRp += nilai; pusatCount++; }
@@ -107,15 +122,15 @@ function renderDashboardVIP() {
   document.getElementById('vip-card-reject-count').textContent = rejectCount;
   document.getElementById('vip-card-reject-rp').textContent = `${formatRupiah(rejectRp)} Perlu Perbaikan`;
 
-  // Render Grafik Panjang Horizontal per Vendor (Tinggi dinamis sesuai jumlah vendor)
+  // === GRAFIK 1: PROGRESS PER VENDOR ===
   const vendorLabels = Object.keys(mapVendor).sort((a, b) => mapVendor[b].totalNilai - mapVendor[a].totalNilai);
-  const container = document.getElementById('vip-vendor-chart-container');
-  container.style.height = `${Math.max(340, vendorLabels.length * 42)}px`;
+  const containerVendor = document.getElementById('vip-vendor-chart-container');
+  if (containerVendor) containerVendor.style.height = `${Math.max(320, vendorLabels.length * 40)}px`;
 
   if (chartVipVendorInstance) chartVipVendorInstance.destroy();
-  const ctx = document.getElementById('chartVipVendor').getContext('2d');
+  const ctxVendor = document.getElementById('chartVipVendor').getContext('2d');
 
-  chartVipVendorInstance = new Chart(ctx, {
+  chartVipVendorInstance = new Chart(ctxVendor, {
     type: 'bar',
     data: {
       labels: vendorLabels,
@@ -136,7 +151,7 @@ function renderDashboardVIP() {
           const dsIdx = elements[0].datasetIndex;
           const selectedVendor = vendorLabels[idx];
           const tahapMap = ['Terbayar', 'Verifikasi Pusat', 'Proses Unit / Tax / Hardcopy', 'Reject / Revisi'];
-          bukaDetailVIPDariGrafik(selectedVendor, tahapMap[dsIdx]);
+          bukaDetailVIPDariGrafik(selectedVendor, tahapMap[dsIdx], 'ALL');
         }
       },
       plugins: {
@@ -153,12 +168,60 @@ function renderDashboardVIP() {
       },
       scales: {
         x: { stacked: true, grid: { color: '#27272a' }, ticks: { color: '#a1a1aa' } },
-        y: { stacked: true, grid: { display: false }, ticks: { color: '#f4f4f5', font: { size: 11, weight: 'bold' } } }
+        y: { stacked: true, grid: { display: false }, ticks: { color: '#f4f4f5', font: { size: 10, weight: 'bold' } } }
       }
     }
   });
 
-  // Isi dropdown filter vendor di halaman tabel VIP
+  // === GRAFIK 2: PROGRESS USER APPROVER (YANG BELUM SELESAI) ===
+  const userLabels = Object.keys(mapUserApprover).sort((a, b) => mapUserApprover[b].totalBerkas - mapUserApprover[a].totalBerkas);
+  const containerUser = document.getElementById('vip-user-chart-container');
+  if (containerUser) containerUser.style.height = `${Math.max(320, userLabels.length * 42)}px`;
+
+  if (chartVipUserInstance) chartVipUserInstance.destroy();
+  const canvasUser = document.getElementById('chartVipUser');
+  if (canvasUser) {
+    chartVipUserInstance = new Chart(canvasUser.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: userLabels,
+        datasets: [
+          { label: 'Proses Unit / Tax / Hardcopy', data: userLabels.map(u => mapUserApprover[u]['Proses Unit / Tax / Hardcopy']), backgroundColor: '#f59e0b', borderRadius: 4 },
+          { label: 'Menunggu Approval MUP3', data: userLabels.map(u => mapUserApprover[u]['Verifikasi Pusat']), backgroundColor: '#0ea5e9', borderRadius: 4 },
+          { label: 'Perlu Diperiksa / Revisi', data: userLabels.map(u => mapUserApprover[u]['Reject / Revisi']), backgroundColor: '#f43f5e', borderRadius: 4 }
+        ]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        onClick: (evt, elements) => {
+          if (elements.length > 0) {
+            const selectedApprover = userLabels[elements[0].index];
+            bukaDetailVIPDariGrafik('ALL', 'ALL', selectedApprover);
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              afterBody: (items) => {
+                const u = items[0].label;
+                const det = mapUserApprover[u]?.detailStatus || {};
+                return ['--- Antrean Approval ---', ...Object.entries(det).map(([k, jml]) => `• ${k}: ${jml} berkas`)];
+              }
+            }
+          }
+        },
+        scales: {
+          x: { stacked: true, grid: { color: '#27272a' }, ticks: { color: '#a1a1aa' } },
+          y: { stacked: true, grid: { display: false }, ticks: { color: '#f4f4f5', font: { size: 10, weight: 'bold' } } }
+        }
+      }
+    });
+  }
+
+  // Isi dropdown filter vendor & approver di halaman tabel VIP
   const selVendor = document.getElementById('vip-filter-vendor');
   if (selVendor) {
     const prev = selVendor.value;
@@ -166,14 +229,28 @@ function renderDashboardVIP() {
       vendorLabels.map(v => `<option value="${v}">${v}</option>`).join('');
     if (vendorLabels.includes(prev)) selVendor.value = prev;
   }
+
+  const selApp = document.getElementById('vip-filter-approver');
+  if (selApp) {
+    const prevApp = selApp.value;
+    const allApps = [...new Set(data.map(r => {
+      const { updateStatus } = tentukanStatusBPM(r);
+      return cariNamaStatusApproval(updateStatus, r.requestor);
+    }))].sort();
+    selApp.innerHTML = `<option value="ALL">Semua Status Approval (${allApps.length})</option>` +
+      allApps.map(a => `<option value="${a}">${a}</option>`).join('');
+    if (allApps.includes(prevApp)) selApp.value = prevApp;
+  }
 }
 
-function bukaDetailVIPDariGrafik(vendorName, kategoriBpm) {
+function bukaDetailVIPDariGrafik(vendorName, kategoriBpm, approverName = 'ALL') {
   bukaHalaman('vip-list', 'ALL');
   const selVendor = document.getElementById('vip-filter-vendor');
   const selBpm = document.getElementById('vip-filter-bpm');
+  const selApp = document.getElementById('vip-filter-approver');
   if (selVendor) selVendor.value = vendorName;
-  if (selBpm && kategoriBpm) selBpm.value = kategoriBpm;
+  if (selBpm) selBpm.value = kategoriBpm;
+  if (selApp) selApp.value = approverName;
   renderTabelVIP();
 }
 
@@ -181,12 +258,14 @@ function renderTabelVIP() {
   const data = window.dataVIP || [];
   const fVendor = document.getElementById('vip-filter-vendor')?.value || 'ALL';
   const fBpm = document.getElementById('vip-filter-bpm')?.value || 'ALL';
+  const fApp = document.getElementById('vip-filter-approver')?.value || 'ALL';
   const keyword = (document.getElementById('vip-search-input')?.value || '').toLowerCase();
 
   const filtered = data.filter(r => {
-    const { kategori } = tentukanStatusBPM(r);
+    const { updateStatus, kategori } = tentukanStatusBPM(r);
     const vName = (r.vendor_name || 'Internal / Non-Vendor').trim();
     const jenis = (r.transaction_type || '').toLowerCase();
+    const approverName = cariNamaStatusApproval(updateStatus, r.requestor);
 
     if (vipSubFilterAktif === 'FILTER_TERBAYAR' && kategori !== 'Terbayar') return false;
     if (vipSubFilterAktif === 'FILTER_PUSAT' && kategori !== 'Verifikasi Pusat') return false;
@@ -197,9 +276,10 @@ function renderTabelVIP() {
 
     if (fVendor !== 'ALL' && vName !== fVendor) return false;
     if (fBpm !== 'ALL' && kategori !== fBpm) return false;
+    if (fApp !== 'ALL' && approverName !== fApp) return false;
 
     if (keyword) {
-      const gabung = `${r.submission_number} ${r.reference_agreement_no} ${r.vendor_name} ${r.work_definition} ${r.invoice_no}`.toLowerCase();
+      const gabung = `${r.submission_number} ${r.reference_agreement_no} ${r.vendor_name} ${r.work_definition} ${r.requestor} ${approverName}`.toLowerCase();
       if (!gabung.includes(keyword)) return false;
     }
     return true;
@@ -209,12 +289,13 @@ function renderTabelVIP() {
   if (!tbody) return;
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="13" class="p-6 text-center text-zinc-500">Tidak ada data VIP yang sesuai filter.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="15" class="p-6 text-center text-zinc-500">Tidak ada data VIP yang sesuai filter.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = filtered.map(r => {
     const { updateStatus, kategori } = tentukanStatusBPM(r);
+    const approverName = cariNamaStatusApproval(updateStatus, r.requestor);
     const badgeColor =
       kategori === 'Terbayar' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' :
       kategori === 'Verifikasi Pusat' ? 'bg-sky-500/20 text-sky-400 border-sky-500/40' :
@@ -229,6 +310,8 @@ function renderTabelVIP() {
           </button>
         </td>
         <td class="p-2.5"><span class="rounded border px-2 py-0.5 text-[10px] font-semibold ${badgeColor}">${updateStatus}</span></td>
+        <td class="p-2.5 font-bold text-amber-300">${approverName}</td>
+        <td class="p-2.5 text-zinc-300">${r.requestor || '-'}</td>
         <td class="p-2.5 font-mono text-white">${r.submission_number || '-'}</td>
         <td class="p-2.5 text-zinc-300">${r.transaction_type || '-'}</td>
         <td class="p-2.5 font-semibold text-white">${r.vendor_name || '-'}</td>
