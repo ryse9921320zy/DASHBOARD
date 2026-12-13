@@ -3,11 +3,11 @@
 // ============================================================================
 
 const SUPABASE_URL = 'https://zhorrsjhbdfegjqglicr.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpob3Jyc2poYmRmZWdqcWdsaWNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3ODk5MjAsImV4cCI6MjExMjM2NTkyMH0.R6KHEWBfRwMyC03UuqViUtbB0WfWdMTDt5rRfNiJ-Yg'; //
+const SUPABASE_ANON_KEY = 'MASUKKAN_ANON_KEY_SUPABASE_ANDA_DI_SINI';
 
-// Konfigurasi Notifikasi Grup Telegram (Isi Token & Chat ID grup Anda)
-const TELEGRAM_BOT_TOKEN = '9252825392:AAFSibPKQk7A6QzO8fYPgyWTprfYgvy0qJw';
-const TELEGRAM_CHAT_ID = '-1005830916892';
+// Konfigurasi Notifikasi Grup Telegram
+const TELEGRAM_BOT_TOKEN = 'MASUKKAN_TOKEN_BOT_TELEGRAM_ANDA';
+const TELEGRAM_CHAT_ID = 'MASUKKAN_CHAT_ID_GRUP_TELEGRAM_ANDA';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -260,7 +260,7 @@ function tutupEditModal() {
   document.getElementById('edit-modal').classList.add('hidden');
 }
 
-function perbaruiPreviewStatusModalVIP(rowAsli) {
+function perbaruiPreviewStatusModalVIP(rowAsli, forcedUpdateStatus = null) {
   const reqEl = document.getElementById('ed-vip-requestor');
   const latEl = document.getElementById('ed-vip-latest');
   const hcEl = document.getElementById('ed-vip-hardcopy');
@@ -279,15 +279,16 @@ function perbaruiPreviewStatusModalVIP(rowAsli) {
   };
 
   const bpm = tentukanStatusBPM(previewRow);
-  const approverBaru = cariNamaStatusApproval(bpm.updateStatus, previewRow.requestor);
-  const isTerbayar = bpm.kategori === 'Terbayar';
+  const statusFinal = forcedUpdateStatus || bpm.updateStatus;
+  const approverBaru = cariNamaStatusApproval(statusFinal, previewRow.requestor);
+  const isTerbayar = statusFinal.toLowerCase().includes('terbayar');
 
   const bannerBox = document.getElementById('vip-modal-status-banner');
   const txtStatus = document.getElementById('vip-modal-bpm-status');
   const txtApp = document.getElementById('vip-modal-bpm-approver');
   const inputApp = document.getElementById('ed-vip-approval');
 
-  if (txtStatus) txtStatus.textContent = bpm.updateStatus;
+  if (txtStatus) txtStatus.textContent = statusFinal;
   if (txtApp) {
     txtApp.textContent = approverBaru;
     txtApp.className = isTerbayar ? 'mt-0.5 text-xs font-extrabold text-emerald-300' : 'mt-0.5 text-xs font-extrabold text-amber-200';
@@ -297,7 +298,7 @@ function perbaruiPreviewStatusModalVIP(rowAsli) {
       ? 'rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3.5 mb-3 transition'
       : 'rounded-xl border border-sky-500/40 bg-sky-950/30 p-3.5 mb-3 transition';
   }
-  if (inputApp && isTerbayar) {
+  if (inputApp) {
     inputApp.value = approverBaru;
   }
 }
@@ -318,7 +319,7 @@ function bukaModalEditVIP(submissionNo) {
 
   const form = document.getElementById('edit-modal-form');
 
-  // === TAMPILAN KHUSUS ROLE VENDOR (TIDAK BISA EDIT STATUS, HANYA CEKLIS JIKA MASUK 4 TAHAP VENDOR) ===
+  // === TAMPILAN KHUSUS ROLE VENDOR ===
   if (isVendor) {
     const sudahPernahCeklis = (row.status_pemberkasan || '').includes(`[KONFIRMASI VENDOR: ${infoAksiVendor.kode}]`);
 
@@ -352,7 +353,7 @@ function bukaModalEditVIP(submissionNo) {
       <div class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Status Progres VIP Saat Ini</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Update Status VIP Saat Ini</div>
             <div class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
           </div>
           <div class="text-right">
@@ -372,13 +373,13 @@ function bukaModalEditVIP(submissionNo) {
 
       ${blokCeklisVendor}
 
-      <!-- GRAFIK GARIS WAKTU PROGRES KONTRAK -->
+      <!-- GRAFIK TIMELINE UPDATE STATUS BPM -->
       <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">📈 Grafik Garis Waktu Progres Tagihan</span>
-          <span class="text-[10px] text-zinc-500">Alur Pengajuan ➔ Selesai Terbayar</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">🚀 Grafik Timeline Update Status VIP</span>
+          <span class="text-[10px] text-zinc-500">Posisi Roket = Progres Terkini</span>
         </div>
-        <div class="h-44 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
+        <div class="h-72 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
         <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
       </div>
 
@@ -440,7 +441,9 @@ function bukaModalEditVIP(submissionNo) {
     return;
   }
 
-  // === TAMPILAN KHUSUS ROLE MANAJEMEN (EDIT LENGKAP + GRAFIK GARIS WAKTU KONTRAK) ===
+  // === TAMPILAN KHUSUS ROLE MANAJEMEN (GRAFIK TIMELINE + KLIK IKON ROKET 🚀 UNTUK UPDATE STATUS) ===
+  const statusLama = updateStatus;
+
   form.innerHTML = `
     <div id="vip-modal-status-banner" class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3.5 mb-3 transition">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -453,6 +456,37 @@ function bukaModalEditVIP(submissionNo) {
           <div id="vip-modal-bpm-approver" class="mt-0.5 text-xs font-extrabold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
         </div>
       </div>
+    </div>
+
+    <!-- GRAFIK TIMELINE UPDATE STATUS BPM DENGAN IKON ROKET 🚀 INTERAKTIF -->
+    <div class="rounded-xl border border-emerald-500/40 bg-zinc-950/85 p-3.5 space-y-2.5 mb-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">🚀 Grafik Timeline Update Status VIP</span>
+          <p class="text-[10px] text-zinc-400">Klik ikon <strong>🚀</strong> di ujung garis (atau tombol di samping) untuk memilih <strong>Update Status</strong> berikutnya</p>
+        </div>
+        <button type="button" onclick="bukaPemilihRoketBPM()"
+          class="rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-amber-400 shadow">
+          🚀 Majukan Tahap Status
+        </button>
+      </div>
+
+      <!-- Panel Pemilih Update Status saat Roket 🚀 diklik -->
+      <div id="roket-quick-updater-panel" class="hidden rounded-xl border border-amber-500/50 bg-amber-950/30 p-3 space-y-2">
+        <label class="block text-[11px] font-bold text-amber-300">Pilih Update Status Baru (Otomatis menyelaraskan Latest, Hardcopy & Tax):</label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <select id="roket-target-update-status" class="flex-1 rounded-lg border border-amber-500/50 bg-zinc-950 p-2 text-xs font-semibold text-white">
+            ${URUTAN_UPDATE_STATUS_BPM.map(st => `<option value="${st}" ${st.toLowerCase() === updateStatus.toLowerCase() ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+          <button type="button" id="btn-terapkan-roket"
+            class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500 shrink-0">
+            Terapkan ke 🚀
+          </button>
+        </div>
+      </div>
+
+      <div class="h-72 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
+      <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -473,15 +507,15 @@ function bukaModalEditVIP(submissionNo) {
         <input type="number" id="ed-vip-nilai" value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
-        <label class="text-zinc-400">Latest Submission Status</label>
+        <label class="text-zinc-400">Latest Submission Status (Otomatis dari 🚀)</label>
         <input type="text" id="ed-vip-latest" value="${cleanVal(row.latest_submission_status)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
-        <label class="text-zinc-400">Hardcopy Submission Status</label>
+        <label class="text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚀)</label>
         <input type="text" id="ed-vip-hardcopy" value="${cleanVal(row.hardcopy_submission_status)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
-        <label class="text-zinc-400">Tax Verification Status</label>
+        <label class="text-zinc-400">Tax Verification Status (Otomatis dari 🚀)</label>
         <input type="text" id="ed-vip-tax" value="${cleanVal(row.tax_verification_status)}" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
       </div>
       <div>
@@ -500,16 +534,6 @@ function bukaModalEditVIP(submissionNo) {
       <textarea id="ed-vip-catatan" rows="2" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white">${cleanVal(row.catatan_tambahan)}</textarea>
     </div>
 
-    <!-- GRAFIK GARIS WAKTU PROGRES KONTRAK -->
-    <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2 mt-2">
-      <div class="flex items-center justify-between">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">📈 Grafik Garis Waktu Progres Tagihan</span>
-        <span class="text-[10px] text-zinc-500">Riwayat Perubahan Tahapan VIP</span>
-      </div>
-      <div class="h-44 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
-      <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
-    </div>
-
     <div class="flex justify-end gap-2 pt-3">
       <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-4 py-2 text-zinc-300">Batal</button>
       <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500">Simpan & Kirim Notif</button>
@@ -518,9 +542,23 @@ function bukaModalEditVIP(submissionNo) {
 
   renderGrafikTimelineKontrak(submissionNo, row);
 
+  document.getElementById('btn-terapkan-roket')?.addEventListener('click', () => terapkanPilihanRoketBPM(row));
+
   ['ed-vip-berkas', 'ed-vip-latest', 'ed-vip-hardcopy', 'ed-vip-tax', 'ed-vip-requestor'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('change', () => perbaruiPreviewStatusModalVIP(row));
+    if (el) {
+      el.addEventListener('change', () => {
+        perbaruiPreviewStatusModalVIP(row);
+        const previewBpm = tentukanStatusBPM({
+          ...row,
+          latest_submission_status: document.getElementById('ed-vip-latest').value.trim(),
+          hardcopy_submission_status: document.getElementById('ed-vip-hardcopy').value.trim(),
+          tax_verification_status: document.getElementById('ed-vip-tax').value.trim(),
+          status_pemberkasan: document.getElementById('ed-vip-berkas').value.trim()
+        });
+        renderGrafikTimelineKontrak(submissionNo, row, previewBpm.updateStatus);
+      });
+    }
   });
 
   form.onsubmit = async (ev) => {
@@ -548,6 +586,9 @@ function bukaModalEditVIP(submissionNo) {
     }
 
     const perubahan = [];
+    if (statusLama !== bpmBaru.updateStatus) {
+      perubahan.push({ field: 'update_status', lama: statusLama, baru: bpmBaru.updateStatus });
+    }
     Object.keys(updates).forEach(k => {
       if (k !== 'updated_by' && k !== 'updated_at' && String(cleanVal(row[k])) !== String(updates[k] ?? '')) {
         perubahan.push({ field: k, lama: cleanVal(row[k]), baru: updates[k] });
