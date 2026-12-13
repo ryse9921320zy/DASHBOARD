@@ -1,10 +1,49 @@
 // ============================================================================
-// MODUL APPROVAL VIP, NOTIFIKASI KOLEKTIF TELEGRAM & KELOLA USER APPROVER
+// MODUL APPROVAL VIP, CEKLIS PROGRES VENDOR, TIMELINE KONTRAK & TELEGRAM
 // ============================================================================
 
 window.dataMasterApproval = [];
+let chartTimelineKontrakInstance = null;
 
-// 1. Cari Nama Pegawai (Status Approval) berdasarkan kombinasi Update Status + Requestor
+// 1. Cek apakah status VIP berada di 4 tahap yang memerlukan aksi Vendor
+function cekTahapAksiVendor(updateStatus) {
+  const st = (updateStatus || '').trim().toLowerCase();
+  if (st.includes('pengajuan tagihan oleh vendor')) {
+    return {
+      isAksiVendor: true,
+      kode: 'PENGAJUAN_VENDOR',
+      judulCeklis: 'Saya menyatakan dokumen pengajuan tagihan telah disubmit lengkap di VIP',
+      keterangan: 'Centang kotak ini jika Anda sudah menyelesaikan proses submit pengajuan tagihan pada Portal VIP.'
+    };
+  }
+  if (st.includes('ditolak keuangan unit')) {
+    return {
+      isAksiVendor: true,
+      kode: 'REVISI_KEU_UNIT',
+      judulCeklis: 'Saya menyatakan berkas yang ditolak Keuangan Unit telah diperbaiki & diajukan kembali',
+      keterangan: 'Centang kotak ini setelah perbaikan berkas selesai diunggah ulang untuk diverifikasi kembali oleh Keuangan Unit.'
+    };
+  }
+  if (st.includes('ditolak keuangan pusat')) {
+    return {
+      isAksiVendor: true,
+      kode: 'REVISI_KEU_PUSAT',
+      judulCeklis: 'Saya menyatakan berkas yang ditolak Keuangan Pusat telah diperbaiki & diajukan kembali',
+      keterangan: 'Centang kotak ini setelah revisi penolakan Keuangan Pusat selesai diajukan kembali.'
+    };
+  }
+  if (st.includes('hardcopy belum diterima di ku')) {
+    return {
+      isAksiVendor: true,
+      kode: 'KIRIM_HARDCOPY',
+      judulCeklis: 'Saya menyatakan berkas hardcopy fisik telah dikirim/diserahkan ke loket KU UP3 Muara Bungo',
+      keterangan: 'Centang kotak ini jika dokumen fisik (hardcopy) sudah diserahkan ke bagian Keuangan Unit.'
+    };
+  }
+  return { isAksiVendor: false, kode: '', judulCeklis: '', keterangan: '' };
+}
+
+// 2. Cari Nama Pegawai (Status Approval) berdasarkan kombinasi Update Status + Requestor
 function cariNamaStatusApproval(updateStatus, requestor) {
   const st = (updateStatus || '').trim().toLowerCase();
   const req = (requestor || '').trim().toLowerCase();
@@ -20,7 +59,6 @@ function cariNamaStatusApproval(updateStatus, requestor) {
 
   const list = window.dataMasterApproval || [];
 
-  // Cocok persis: Update Status + Requestor
   const exactMatch = list.find(m =>
     m.update_status.trim().toLowerCase() === st &&
     m.requestor_user.trim() !== '' &&
@@ -28,7 +66,6 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   );
   if (exactMatch) return exactMatch.status_approval;
 
-  // Aturan umum untuk Update Status tersebut (MUP3 / Tax Admin / Asman KU)
   const generalMatch = list.find(m =>
     m.update_status.trim().toLowerCase() === st &&
     m.requestor_user.trim() === ''
@@ -38,11 +75,142 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   return requestor ? requestor.trim() : 'Menunggu Tindak Lanjut';
 }
 
-// 2. Logika Notifikasi Real-time saat Vendor atau Manajemen Update Status VIP
+// 3. Render Grafik Garis Waktu (Timeline Progres) untuk Kontrak/Submission Tertentu
+async function renderGrafikTimelineKontrak(submissionNo, row) {
+  const canvas = document.getElementById('chartTimelineKontrak');
+  const listLogEl = document.getElementById('timeline-kontrak-riwayat');
+  if (!canvas) return;
+
+  // Ambil riwayat audit khusus untuk submission_number ini dari Supabase
+  const { data: logs } = await db
+    .from('audit_log_mbo')
+    .select('*')
+    .eq('modul', 'VIP')
+    .eq('record_key', submissionNo)
+    .order('created_at', { ascending: true });
+
+  const tahapanUrut = [
+    '1. Pengajuan Vendor',
+    '2. Revisi / Ditolak',
+    '3. Proses Unit / Tax / Hardcopy',
+    '4. Verifikasi Pusat / MUP3',
+    '5. Terbayar (Lunas)'
+  ];
+
+  const skorTahap = (teksStatus) => {
+    const low = (teksStatus || '').toLowerCase();
+    if (low.includes('terbayar') || low.includes('lunas')) return 5;
+    if (low.includes('pusat') || low.includes('mup3') || low.includes('uid') || low.includes('menunggu pembayaran')) return 4;
+    if (low.includes('ditolak') || low.includes('reject') || low.includes('perlu diperiksa') || low.includes('perlu diperbaharui')) return 2;
+    if (low.includes('pengajuan tagihan oleh vendor')) return 1;
+    return 3;
+  };
+
+  const titikWaktu = [];
+  const titikSkor = [];
+  const titikLabelStatus = [];
+
+  // Titik awal dari Submission Date
+  const tglAwal = row.submission_date
+    ? new Date(row.submission_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'Awal Pengajuan';
+  titikWaktu.push(tglAwal);
+  titikSkor.push(1);
+  titikLabelStatus.push('Pengajuan Awal Tagihan');
+
+  // Titik-titik riwayat perubahan dari audit_log_mbo
+  (logs || []).forEach(l => {
+    const wkt = new Date(l.created_at).toLocaleString('id-ID', {
+      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+    });
+    const nilai = l.nilai_baru || l.field_diubah;
+    titikWaktu.push(wkt);
+    titikSkor.push(skorTahap(nilai));
+    titikLabelStatus.push(`${l.field_diubah}: ${nilai} (oleh ${l.diubah_oleh})`);
+  });
+
+  // Titik posisi terakhir saat ini
+  const bpmSaatIni = tentukanStatusBPM(row);
+  const wktKini = row.updated_at
+    ? new Date(row.updated_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : 'Saat Ini';
+  titikWaktu.push(`Terkini (${wktKini})`);
+  titikSkor.push(skorTahap(bpmSaatIni.updateStatus));
+  titikLabelStatus.push(`Status Akhir: ${bpmSaatIni.updateStatus}`);
+
+  if (chartTimelineKontrakInstance) chartTimelineKontrakInstance.destroy();
+  chartTimelineKontrakInstance = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: titikWaktu,
+      datasets: [{
+        label: 'Tahapan Progres VIP',
+        data: titikSkor,
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.18)',
+        borderWidth: 2.5,
+        pointBackgroundColor: titikSkor.map(s => (s === 2 ? '#f43f5e' : (s === 5 ? '#10b981' : '#38bdf8'))),
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 1.5,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => titikLabelStatus[ctx.dataIndex] || tahapanUrut[ctx.parsed.y - 1]
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(39, 39, 42, 0.6)' },
+          ticks: { color: '#a1a1aa', font: { size: 9 } }
+        },
+        y: {
+          min: 1,
+          max: 5,
+          grid: { color: '#27272a' },
+          ticks: {
+            stepSize: 1,
+            color: '#d4d4d8',
+            font: { size: 9 },
+            callback: (val) => tahapanUrut[val - 1] || ''
+          }
+        }
+      }
+    }
+  });
+
+  if (listLogEl) {
+    if (!logs || logs.length === 0) {
+      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perubahan status tercatat pada sistem.</div>`;
+    } else {
+      listLogEl.innerHTML = logs.slice().reverse().map(l => `
+        <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1.5 text-[11px]">
+          <div>
+            <span class="font-semibold text-amber-300">${l.field_diubah}:</span>
+            <span class="text-zinc-300">${l.nilai_baru || '-'}</span>
+            <span class="text-[10px] text-zinc-500">oleh ${l.diubah_oleh} (${l.role_pengubah})</span>
+          </div>
+          <span class="font-mono text-[10px] text-zinc-400 shrink-0">${new Date(l.created_at).toLocaleString('id-ID')}</span>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+// 4. Logika Notifikasi Real-time saat Vendor Ceklis Progres atau Manajemen Update Status VIP
 async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   if (!perubahanList || perubahanList.length === 0) return;
 
-  const bpmLama = tentukanStatusBPM(rowLama);
   const bpmBaru = tentukanStatusBPM(rowBaru);
   const updateStatus = bpmBaru.updateStatus;
   const approverTujuan = cariNamaStatusApproval(updateStatus, rowBaru.requestor);
@@ -52,17 +220,9 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
     hour: '2-digit', minute: '2-digit'
   });
 
-  // 4 status khusus yang juga wajib diketahui oleh Vendor
-  const statusUntukVendor = [
-    'pengajuan tagihan oleh vendor',
-    'tagihan ditolak keuangan unit',
-    'tagihan di tolak keuangan pusat',
-    'tagihan ditolak keuangan pusat',
-    'hardcopy belum diterima di ku'
-  ];
-  const isNotifVendor = statusUntukVendor.some(s => stLow.includes(s));
+  const isOlehVendor = userProfile.role === 'vendor';
+  const cekVendor = cekTahapAksiVendor(updateStatus);
 
-  // Hitung total berkas tertunggak di antrean Approver tujuan saat ini
   const semuaVip = window.dataVIP || [];
   const jumlahBerkasApprover = semuaVip.filter(r => {
     const bpm = tentukanStatusBPM(r);
@@ -71,7 +231,6 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
     return app.toLowerCase() === approverTujuan.toLowerCase();
   }).length;
 
-  const isOlehVendor = userProfile.role === 'vendor';
   const pengupdate = isOlehVendor
     ? `${rowBaru.vendor_name || userProfile.username} (VENDOR)`
     : `${userProfile.username} (MANAJEMEN)`;
@@ -83,10 +242,16 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   let blokTindakLanjut = '';
   if (stLow.includes('terbayar')) {
     blokTindakLanjut = `✅ <b>STATUS AKHIR:</b> Tagihan telah <b>TERBAYAR (LUNAS)</b>.`;
-  } else if (isNotifVendor) {
+  } else if (isOlehVendor) {
+    // Vendor baru saja menceklis progres -> informasikan ke Pegawai/Approver PLN terkait untuk tindak lanjut verifikasi
+    const targetVerifikator = rowBaru.requestor ? rowBaru.requestor : approverTujuan;
+    blokTindakLanjut =
+      `☑️ <b>KONFIRMASI PROGRES DARI VENDOR:</b> Vendor telah menceklis penyelesaian pada tahap <b>${updateStatus}</b>.\n` +
+      `👉 <b>MOHON TINDAK LANJUT VERIFIKASI OLEH: <u>${targetVerifikator}</u></b>`;
+  } else if (cekVendor.isAksiVendor) {
     blokTindakLanjut =
       `📣 <b>TINDAK LANJUT VENDOR (${rowBaru.vendor_name || 'Vendor'}):</b>\n` +
-      `Mohon segera melengkapi/memperbaiki berkas pada tahap <b>${updateStatus}</b>.`;
+      `Status saat ini: <b>${updateStatus}</b>. Silakan login ke Portal Monitoring VIP dan centang konfirmasi progres setelah berkas dilengkapi.`;
   } else {
     blokTindakLanjut =
       `👉 <b>TAHAP SELANJUTNYA KEPADA: <u>${approverTujuan}</u></b>\n` +
@@ -109,7 +274,7 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   await kirimNotifikasiTelegram(pesanLengkap);
 }
 
-// 3. Kirim Notifikasi Kolektif ke Telegram (Tanpa Rupiah & Format Lebih Rapi)
+// 5. Kirim Notifikasi Kolektif ke Telegram (Tanpa Rupiah & Format Rapi)
 async function kirimNotifKolektifTelegram(tipe) {
   const data = window.dataVIP || [];
   const belumLunas = data.filter(r => tentukanStatusBPM(r).kategori !== 'Terbayar');
@@ -214,7 +379,7 @@ async function kirimNotifKolektifTelegram(tipe) {
   alert(`✅ Notifikasi kolektif ${tipe === 'USER' ? 'User Approver' : 'Vendor'} berhasil dikirim ke Grup Telegram!`);
 }
 
-// 4. Render & Kelola Halaman Master User & Status Approval (Khusus Manajemen)
+// 6. Render & Kelola Halaman Master User & Status Approval (Khusus Manajemen)
 function renderTabelMasterApproval() {
   const tbody = document.getElementById('tbody-master-approval');
   if (!tbody) return;
@@ -236,7 +401,7 @@ function renderTabelMasterApproval() {
       <td class="p-2.5 font-bold text-emerald-400">${m.status_approval}</td>
       <td class="p-2.5 flex gap-1.5">
         <button onclick="bukaModalEditApproval(${m.id})" class="rounded bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-amber-500">✏️ Edit</button>
-        <button onclick="hapusAturanApproval(${m.id})" class="rounded bg-rose-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-600">🗑️</button>
+        <button onclick="hapusAturanApproval(${m.id})" class="rounded bg-rose-700 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-rose-600">🗑️</button>
       </td>
     </tr>
   `).join('');
