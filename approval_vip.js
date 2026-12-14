@@ -176,13 +176,12 @@ function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru) {
   renderGrafikTimelineKontrak(rowAsli.submission_number, rowAsli, aturan);
 }
 
-// Hitung koordinat 32 titik tikungan petak U-turn (4 baris x 8 kolom serpentine dalam 1 layar)
 function hitungKoordinat32PetakU() {
   const titik = [];
   const cols = 8;
   const xStart = 72;
-  const xStep = 122; // 72 .. 926 dalam viewBox 1000
-  const yRows = [52, 132, 212, 292]; // 4 jalur U-turn dalam viewBox 344
+  const xStep = 122;
+  const yRows = [52, 132, 212, 292];
 
   for (let i = 0; i < 32; i++) {
     const row = Math.floor(i / cols);
@@ -201,7 +200,6 @@ function hitungKoordinat32PetakU() {
   return titik;
 }
 
-// Bangun SVG path petak huruf U siku-melengkung rapi dari 1 sampai 32
 function bangunPathRelPetakU(titikList) {
   if (!titikList.length) return '';
   let d = `M ${titikList[0].x} ${titikList[0].y}`;
@@ -219,7 +217,6 @@ function bangunPathRelPetakU(titikList) {
   return d;
 }
 
-// Render Animasi Kereta Api Top-Down Panjang di atas Rel Tikungan Petak Huruf U (1 s.d. 32) + Persentase Bar
 async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = null) {
   window._rowVIPAktif = row;
   const container = document.getElementById('roket-lanes-container');
@@ -236,12 +233,10 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
   const pathDilaluiD = bangunPathRelPetakU(titik32.slice(0, idxAktif + 1));
   const titikKereta = titik32[idxAktif];
   const rotasiKereta = titikKereta.arah === 1 ? 0 : 180;
-  // Tempatkan rangkaian kereta di jalur sejajar sedikit di atas titik aktif agar angka checkpoint tetap terlihat jelas
   const offsetYKereta = titikKereta.row === 0 ? 22 : -22;
 
   container.innerHTML = `
     <div class="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 space-y-2.5">
-      <!-- Bar Atas: Status Checkpoint Angka Biasa + Tombol Mundur / Maju -->
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
         <div class="flex flex-wrap items-center gap-2 text-[11px]">
           <span class="rounded bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
@@ -275,7 +270,6 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
         ` : ''}
       </div>
 
-      <!-- PERSENTASE BAR PERJALANAN KERETA (1 -> 32) -->
       <div class="space-y-1">
         <div class="flex items-center justify-between text-[10px]">
           <span class="font-semibold text-zinc-400">Jarak Tempuh Kereta: <strong class="text-emerald-300">Step ${aktif.no}</strong> dari <strong class="text-white">32</strong></span>
@@ -287,7 +281,6 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
         </div>
       </div>
 
-      <!-- PETA TOP-DOWN 1 LAYAR PENUH: REL PETAK HURUF U (1 SAMPAI 32) + RANGKAIAN KERETA API PANJANG -->
       <div class="relative w-full rounded-xl border border-zinc-800 bg-[#090d12] p-1.5">
         <svg viewBox="0 0 1000 344" class="w-full h-auto max-h-[300px] select-none">
           <defs>
@@ -303,19 +296,15 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
             </filter>
           </defs>
 
-          <!-- Latar Peta Top-Down -->
           <rect x="0" y="0" width="1000" height="344" rx="10" fill="url(#gridTopDown)" />
 
-          <!-- Bantalan Rel Kayu & Rel Baja -->
           <path d="${pathFullD}" fill="none" stroke="#27272a" stroke-width="22" stroke-linejoin="round" stroke-linecap="round" />
           <path d="${pathFullD}" fill="none" stroke="#52525b" stroke-width="16" stroke-dasharray="3 7" stroke-linejoin="round" />
           <path d="${pathFullD}" fill="none" stroke="#3f3f46" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" />
           <path d="${pathFullD}" fill="none" stroke="#090d12" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
 
-          <!-- Jalur Rel yang Sudah Dilalui Kereta -->
           <path d="${pathDilaluiD}" fill="none" stroke="#10b981" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.85" />
 
-          <!-- 32 Titik Tikungan / Checkpoint Angka Biasa 1 s.d. 32 -->
           ${titik32.map((pt) => {
             const isAktif = pt.idx === idxAktif;
             const sudahLewat = pt.idx < idxAktif;
@@ -339,29 +328,23 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
             `;
           }).join('')}
 
-          <!-- RANGKAIAN KERETA API PANJANG DILIHAT DARI ATAS (LOKOMOTIF + 3 GERBONG) -->
           <g transform="translate(${titikKereta.x}, ${titikKereta.y + offsetYKereta}) rotate(${rotasiKereta})" filter="url(#glowKereta)">
-            <!-- Gerbong 3 (Ekor) -->
             <rect x="-76" y="-6.5" width="18" height="13" rx="2.5" fill="#0369a1" stroke="#bae6fd" stroke-width="1.2" />
             <line x1="-70" y1="0" x2="-64" y2="0" stroke="#7dd3fc" stroke-width="1.5" />
             <line x1="-58" y1="0" x2="-54" y2="0" stroke="#fbbf24" stroke-width="2.2" />
 
-            <!-- Gerbong 2 -->
             <rect x="-54" y="-6.5" width="18" height="13" rx="2.5" fill="#0284c7" stroke="#bae6fd" stroke-width="1.2" />
             <line x1="-48" y1="0" x2="-42" y2="0" stroke="#7dd3fc" stroke-width="1.5" />
             <line x1="-36" y1="0" x2="-32" y2="0" stroke="#fbbf24" stroke-width="2.2" />
 
-            <!-- Gerbong 1 -->
             <rect x="-32" y="-6.5" width="18" height="13" rx="2.5" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.2" />
             <line x1="-26" y1="0" x2="-20" y2="0" stroke="#e0f2fe" stroke-width="1.5" />
             <line x1="-14" y1="0" x2="-10" y2="0" stroke="#fbbf24" stroke-width="2.2" />
 
-            <!-- Lokomotif Utama Top-Down -->
             <rect x="-10" y="-8" width="28" height="16" rx="4" fill="#10b981" stroke="#ecfdf5" stroke-width="1.6" />
             <rect x="-4" y="-5" width="13" height="10" rx="2" fill="#064e3b" />
             <line x1="-2" y1="0" x2="7" y2="0" stroke="#6ee7b7" stroke-width="1.5" />
 
-            <!-- Sorotan Lampu Depan Kereta -->
             <polygon points="18,-4.5 32,-10 32,10 18,4.5" fill="#fde047" opacity="0.5" />
             <circle cx="18" cy="-4" r="1.5" fill="#fef08a" />
             <circle cx="18" cy="4" r="1.5" fill="#fef08a" />
@@ -426,7 +409,9 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   const isOlehVendor = userProfile.role === 'vendor';
   const cekVendor = cekTahapAksiVendor(updateStatus);
 
-  const semuaVip = window.dataVIP || [];
+  const semuaVip = typeof dapatkanDataVIPTerfilterRole === 'function'
+    ? dapatkanDataVIPTerfilterRole()
+    : (window.dataVIP || []);
   const jumlahBerkasApprover = semuaVip.filter(r => {
     const bpm = tentukanStatusBPM(r);
     if (bpm.kategori === 'Terbayar') return false;
