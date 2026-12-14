@@ -247,6 +247,14 @@ async function catatAuditLog(modul, recordKey, vendorName, perubahanList) {
   await db.from('audit_log_mbo').insert(rowsLog);
 }
 
+function perlebarModalKeSamping() {
+  const modalBox = document.querySelector('#edit-modal > div');
+  if (modalBox) {
+    modalBox.classList.remove('max-w-2xl', 'max-w-3xl', 'max-w-4xl');
+    modalBox.classList.add('max-w-6xl', 'w-full');
+  }
+}
+
 function tutupEditModal() {
   document.getElementById('edit-modal').classList.add('hidden');
 }
@@ -282,12 +290,12 @@ function perbaruiPreviewStatusModalVIP(rowAsli, forcedUpdateStatus = null) {
   if (txtStatus) txtStatus.textContent = statusFinal;
   if (txtApp) {
     txtApp.textContent = approverBaru;
-    txtApp.className = isTerbayar ? 'mt-0.5 text-xs font-extrabold text-emerald-300' : 'mt-0.5 text-xs font-extrabold text-amber-200';
+    txtApp.className = isTerbayar ? 'mt-0.5 text-xs font-bold text-emerald-300' : 'mt-0.5 text-xs font-bold text-amber-200';
   }
   if (bannerBox) {
     bannerBox.className = isTerbayar
-      ? 'rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3.5 mb-3 transition'
-      : 'rounded-xl border border-sky-500/40 bg-sky-950/30 p-3.5 mb-3 transition';
+      ? 'rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3 mb-2.5 transition'
+      : 'rounded-xl border border-sky-500/40 bg-sky-950/30 p-3 mb-2.5 transition';
   }
   if (inputApp) {
     inputApp.value = approverBaru;
@@ -298,6 +306,8 @@ function bukaModalEditVIP(submissionNo) {
   const row = window.dataVIP.find(r => r.submission_number === submissionNo);
   if (!row) return;
 
+  perlebarModalKeSamping();
+
   const isVendor = userProfile.role === 'vendor';
   const { updateStatus, kategori } = tentukanStatusBPM(row);
   const namaApprover = cariNamaStatusApproval(updateStatus, row.requestor);
@@ -305,6 +315,7 @@ function bukaModalEditVIP(submissionNo) {
   const infoAksiVendor = cekTahapAksiVendor(updateStatus);
 
   indexCheckpointAktif = cariIndexCheckpointTerdekat(row);
+  indexSubStepSubmission = 0;
   const aturanAwal = dapatkanAturanCheckpoint(indexCheckpointAktif);
 
   document.getElementById('edit-modal-title').textContent = isVendor
@@ -318,45 +329,45 @@ function bukaModalEditVIP(submissionNo) {
 
     const blokCeklisVendor = infoAksiVendor.isAksiVendor
       ? `
-        <div class="rounded-xl border border-amber-500/50 bg-amber-950/30 p-4 space-y-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-amber-400">Tindak Lanjut Diperlukan dari Vendor</div>
-          <label class="flex items-start gap-3 cursor-pointer select-none">
+        <div class="rounded-xl border border-amber-500/50 bg-amber-950/30 p-3 space-y-2 text-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Tindak Lanjut Diperlukan dari Vendor</div>
+          <label class="flex items-start gap-2.5 cursor-pointer select-none">
             <input type="checkbox" id="vendor-check-progres" ${sudahPernahCeklis ? 'checked' : ''}
-              class="mt-0.5 h-5 w-5 rounded border-amber-500 bg-zinc-950 text-emerald-500 focus:ring-emerald-500" />
+              class="mt-0.5 h-4 w-4 rounded border-amber-500 bg-zinc-950 text-emerald-500 focus:ring-emerald-500" />
             <div>
-              <div class="text-xs font-bold text-white">${infoAksiVendor.judulCeklis}</div>
-              <div class="mt-0.5 text-[11px] text-zinc-400">${infoAksiVendor.keterangan}</div>
+              <div class="text-[11px] font-bold text-white">${infoAksiVendor.judulCeklis}</div>
+              <div class="text-[10px] text-zinc-400">${infoAksiVendor.keterangan}</div>
             </div>
           </label>
           <div>
-            <label class="text-zinc-400 text-[11px]">Keterangan Tambahan Vendor (Opsional, misal tgl kirim hardcopy / no resi)</label>
+            <label class="text-zinc-400 text-[10px]">Keterangan Tambahan Vendor (Opsional)</label>
             <input type="text" id="vendor-catatan-progres" value="${cleanVal(row.catatan_tambahan)}"
               placeholder="Contoh: Hardcopy sudah diserahkan ke loket KU tgl 13/12/2026"
-              class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-2 text-white" />
+              class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 p-1.5 text-[11px] text-white" />
           </div>
         </div>
       `
       : `
-        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 text-xs text-zinc-300">
-          ℹ️ Saat ini tagihan berada pada tahap <strong>${updateStatus}</strong> (${namaApprover}). Tidak ada tindak lanjut yang perlu diceklis dari sisi Vendor.
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5 text-[11px] text-zinc-300">
+          ℹ️ Tagihan pada tahap <strong>${updateStatus}</strong> (${namaApprover}). Tidak ada aksi ceklis dari Vendor.
         </div>
       `;
 
     form.innerHTML = `
-      <div class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3.5">
+      <div class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3 mb-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Update Status VIP Saat Ini</div>
-            <div class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
+            <div class="text-[9.5px] font-bold uppercase tracking-wider text-sky-400">Update Status VIP Saat Ini</div>
+            <div class="text-xs font-extrabold text-white">${updateStatus}</div>
           </div>
           <div class="text-right">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Posisi Tindak Lanjut</div>
-            <div class="mt-0.5 text-xs font-extrabold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
+            <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-400">Posisi Tindak Lanjut</div>
+            <div class="text-[11px] font-bold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-[11px]">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 p-2.5 text-[10.5px] mb-2">
         <div><span class="text-zinc-500">Vendor:</span> <strong class="text-white">${cleanVal(row.vendor_name) || '-'}</strong></div>
         <div><span class="text-zinc-500">No Kontrak:</span> <strong class="text-zinc-200 font-mono">${cleanVal(row.reference_agreement_no) || '-'}</strong></div>
         <div><span class="text-zinc-500">Requestor PLN:</span> <strong class="text-zinc-200">${cleanVal(row.requestor) || '-'}</strong></div>
@@ -366,20 +377,17 @@ function bukaModalEditVIP(submissionNo) {
 
       ${blokCeklisVendor}
 
-      <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">🚀 Lintasan Checkpoint & Grafik VIP (#1 - #32)</span>
-          <span class="text-[10px] text-zinc-500">Posisi Roket = Progres Terkini</span>
-        </div>
+      <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 space-y-2 mt-2">
+        <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">🚩 Jalur Bendera & 21 Level Progres VIP</div>
         <div id="roket-lanes-container"></div>
-        <div class="h-52 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
-        <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
+        <div class="h-64 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
+        <div id="timeline-kontrak-riwayat" class="max-h-20 overflow-y-auto pt-1"></div>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-4 py-2 text-zinc-300">Tutup</button>
+        <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-3.5 py-1.5 text-xs text-zinc-300">Tutup</button>
         ${infoAksiVendor.isAksiVendor
-          ? `<button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500">Simpan Ceklis & Kirim Notif</button>`
+          ? `<button type="submit" class="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-500">Simpan Ceklis & Kirim Notif</button>`
           : ''}
       </div>
     `;
@@ -436,85 +444,83 @@ function bukaModalEditVIP(submissionNo) {
 
   // === TAMPILAN KHUSUS ROLE MANAJEMEN ===
   const statusLama = updateStatus;
-  const latestAwal = cleanVal(row.latest_submission_status) || aturanAwal.latest;
-  const hardcopyAwal = cleanVal(row.hardcopy_submission_status) || aturanAwal.hardcopy;
-  const taxAwal = cleanVal(row.tax_verification_status) || aturanAwal.tax;
+  const latestAwal = cleanVal(row.latest_submission_status) || aturanAwal.latest || '-';
+  const hardcopyAwal = cleanVal(row.hardcopy_submission_status) || aturanAwal.hardcopy || '-';
+  const taxAwal = cleanVal(row.tax_verification_status) || aturanAwal.tax || '-';
   const berkasAwal = cleanVal(row.status_pemberkasan) || (isTerbayar ? 'Selesai / Terbayar' : updateStatus);
 
   form.innerHTML = `
-    <div id="vip-modal-status-banner" class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3.5 mb-3 transition">
+    <div id="vip-modal-status-banner" class="rounded-xl border ${isTerbayar ? 'border-emerald-500/50 bg-emerald-950/40' : 'border-sky-500/40 bg-sky-950/30'} p-3 mb-2.5 transition">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Update Status (BPM VIP)</div>
-          <div id="vip-modal-bpm-status" class="mt-0.5 text-sm font-extrabold text-white">${updateStatus}</div>
+          <div class="text-[9.5px] font-bold uppercase tracking-wider text-sky-400">Update Status (BPM VIP)</div>
+          <div id="vip-modal-bpm-status" class="text-xs font-extrabold text-white">${updateStatus}</div>
         </div>
         <div class="text-right">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Status Approval (Tujuan Tindak Lanjut)</div>
-          <div id="vip-modal-bpm-approver" class="mt-0.5 text-xs font-extrabold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
+          <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-400">Status Approval (Tujuan Tindak Lanjut)</div>
+          <div id="vip-modal-bpm-approver" class="text-[11px] font-bold ${isTerbayar ? 'text-emerald-300' : 'text-amber-200'}">${namaApprover}</div>
         </div>
       </div>
     </div>
 
-    <div class="rounded-xl border border-emerald-500/40 bg-zinc-950/85 p-3.5 space-y-3 mb-3">
+    <div class="rounded-xl border border-emerald-500/35 bg-zinc-950/85 p-2.5 space-y-2.5 mb-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">🚀 Lintasan Checkpoint VIP (#1 - #32)</span>
-          <p class="text-[10px] text-zinc-400">Pilih checkpoint mengarah ke samping (atau klik Maju / Mundur) sesuai posisi roket & tabel #32</p>
-        </div>
+        <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-400">🚀 Jalur Checkpoint Bendera & Mini-Step Submission</span>
+        <span class="text-[9.5px] text-zinc-400">Klik mini-step (Latest ➔ Hardcopy ➔ Tax) atau tombol Maju/Mundur</span>
       </div>
 
       <div id="roket-lanes-container"></div>
 
-      <div class="h-52 w-full pt-1"><canvas id="chartTimelineKontrak"></canvas></div>
-      <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
+      <div class="h-64 w-full pt-1"><canvas id="chartTimelineKontrak"></canvas></div>
+      <div id="timeline-kontrak-riwayat" class="max-h-20 overflow-y-auto pt-1"></div>
     </div>
 
     <!-- BAGIAN BAWAH: OTOMATIS TERISI DARI CHECKPOINT ROKET (KECUALI CATATAN PROGRES) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
       <div>
-        <label class="text-zinc-400">Requestor (User Submit • Otomatis)</label>
-        <input type="text" id="ed-vip-requestor" readonly value="${cleanVal(row.requestor)}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-zinc-300 cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Requestor (User Submit • Otomatis)</label>
+        <input type="text" id="ed-vip-requestor" readonly value="${cleanVal(row.requestor)}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-zinc-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Status Approval (Tujuan • Otomatis)</label>
-        <input type="text" id="ed-vip-approval" readonly value="${namaApprover}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-amber-300 font-semibold cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Status Approval (Tujuan • Otomatis)</label>
+        <input type="text" id="ed-vip-approval" readonly value="${namaApprover}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-amber-300 font-semibold cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Vendor Name (Otomatis)</label>
-        <input type="text" id="ed-vip-vendor" readonly value="${cleanVal(row.vendor_name)}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-zinc-300 cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Vendor Name (Otomatis)</label>
+        <input type="text" id="ed-vip-vendor" readonly value="${cleanVal(row.vendor_name)}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-zinc-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Jumlah Tagihan Sesudah PPN (Otomatis)</label>
-        <input type="number" id="ed-vip-nilai" readonly value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-emerald-400 font-semibold cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Jumlah Tagihan Sesudah PPN (Otomatis)</label>
+        <input type="number" id="ed-vip-nilai" readonly value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-emerald-400 font-semibold cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Latest Submission Status (Otomatis dari 🚀)</label>
-        <input type="text" id="ed-vip-latest" readonly value="${latestAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-sky-300 cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Latest Submission Status (Otomatis dari 🚀)</label>
+        <input type="text" id="ed-vip-latest" readonly value="${latestAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-sky-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚀)</label>
-        <input type="text" id="ed-vip-hardcopy" readonly value="${hardcopyAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-amber-300 cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚀)</label>
+        <input type="text" id="ed-vip-hardcopy" readonly value="${hardcopyAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-amber-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Tax Verification Status (Otomatis dari 🚀)</label>
-        <input type="text" id="ed-vip-tax" readonly value="${taxAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-purple-300 cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Tax Verification Status (Otomatis dari 🚀)</label>
+        <input type="text" id="ed-vip-tax" readonly value="${taxAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-purple-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-zinc-400">Status Pemberkasan / Tahap Aktif (Otomatis)</label>
-        <input type="text" id="ed-vip-berkas" readonly value="${berkasAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 p-2 text-emerald-300 cursor-not-allowed" />
+        <label class="text-[10px] text-zinc-400">Status Pemberkasan / Tahap Aktif (Otomatis)</label>
+        <input type="text" id="ed-vip-berkas" readonly value="${berkasAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-emerald-300 cursor-not-allowed" />
       </div>
     </div>
 
     <!-- CATATAN PROGRES TETAP DAPAT DIISI BEBAS -->
-    <div>
-      <label class="text-emerald-400 font-semibold">Catatan Progres / Keterangan Tambahan (Dapat Ditulis Manual)</label>
+    <div class="mt-2.5">
+      <label class="text-[10.5px] text-emerald-400 font-semibold">Catatan Progres / Keterangan Tambahan (Dapat Ditulis Manual)</label>
       <textarea id="ed-vip-catatan" rows="2" placeholder="Tulis catatan progres, kendala, atau keterangan tambahan bila diperlukan..."
-        class="mt-1 w-full rounded-lg border border-emerald-500/40 bg-zinc-950 p-2 text-white focus:border-emerald-400 focus:outline-none">${cleanVal(row.catatan_tambahan)}</textarea>
+        class="mt-1 w-full rounded-lg border border-emerald-500/40 bg-zinc-950 p-2 text-[11px] text-white focus:border-emerald-400 focus:outline-none">${cleanVal(row.catatan_tambahan)}</textarea>
     </div>
 
     <div class="flex justify-end gap-2 pt-3">
-      <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-4 py-2 text-zinc-300">Batal</button>
-      <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-500">Simpan & Kirim Notif</button>
+      <button type="button" onclick="tutupEditModal()" class="rounded-lg bg-zinc-800 px-3.5 py-1.5 text-xs text-zinc-300">Batal</button>
+      <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-500">Simpan & Kirim Notif</button>
     </div>
   `;
 
