@@ -60,11 +60,13 @@
       </div>
 
       <nav class="p-3 space-y-1.5 text-xs">
+        <!-- 1. DASHBOARD -->
         <button onclick="bukaHalaman('dashboard')" id="nav-dashboard"
           class="nav-item w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
           <span>🏠</span> <span>DASHBOARD</span>
         </button>
 
+        <!-- 2. MONITORING VIP -->
         <div class="pt-2">
           <button onclick="toggleSubmenu('submenu-vip'); bukaHalaman('vip-list', 'ALL')" id="nav-vip-main"
             class="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold tracking-wider text-zinc-400 hover:text-white">
@@ -81,6 +83,7 @@
           </div>
         </div>
 
+        <!-- 3. MONITORING AI (Khusus Manajemen) -->
         <div id="group-monitoring-ai" class="pt-2 manajemen-only">
           <button onclick="bukaDashboardAI()" id="nav-ai-main"
             class="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold tracking-wider text-zinc-400 hover:text-white">
@@ -93,6 +96,7 @@
           </div>
         </div>
 
+        <!-- 4. LOGSHEET (Khusus Manajemen) -->
         <div id="group-logsheet" class="pt-2 manajemen-only">
           <button onclick="bukaHalaman('logsheet')" id="nav-logsheet"
             class="nav-item w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-semibold text-zinc-300 hover:bg-zinc-900">
@@ -101,6 +105,7 @@
           </button>
         </div>
 
+        <!-- 5. TEMPLATE (Khusus Manajemen) -->
         <div id="group-template" class="pt-1 manajemen-only">
           <button onclick="bukaHalaman('template')" id="nav-template"
             class="nav-item w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-semibold text-zinc-300 hover:bg-zinc-900">
@@ -108,6 +113,7 @@
           </button>
         </div>
 
+        <!-- 6. USER & STATUS APPROVAL (Di bawah Template, di atas BPM - Khusus Manajemen) -->
         <div id="group-master-approval" class="pt-1 manajemen-only">
           <button onclick="bukaHalaman('master-approval')" id="nav-master-approval"
             class="nav-item w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-semibold text-zinc-300 hover:bg-zinc-900">
@@ -115,6 +121,7 @@
           </button>
         </div>
 
+        <!-- 7. BPM & PANDUAN VIP (Semua User) -->
         <div class="pt-1">
           <button onclick="bukaHalaman('bpm')" id="nav-bpm"
             class="nav-item w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-semibold text-zinc-300 hover:bg-zinc-900">
@@ -124,6 +131,7 @@
       </nav>
     </div>
 
+    <!-- Footer Info Akun & Device ID -->
     <div class="p-3 border-t border-zinc-800/80">
       <div class="rounded-xl border border-zinc-800 bg-zinc-900/80 p-3 text-[11px]">
         <div class="flex items-center justify-between mb-1">
@@ -158,7 +166,7 @@
         </div>
       </div>
 
-      <!-- HALAMAN 1: DASHBOARD -->
+      <!-- ================= HALAMAN 1: DASHBOARD UTAMA ================= -->
       <section id="view-dashboard" class="space-y-5">
         <div class="flex flex-wrap gap-2">
           <button onclick="switchDashboardTab('vip')" id="tab-dash-vip"
@@ -171,7 +179,9 @@
           </button>
         </div>
 
+        <!-- PANEL DASHBOARD VIP -->
         <div id="panel-dash-vip" class="space-y-5">
+          <!-- 3 BUBBLE UTAMA VIP -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div onclick="bukaHalaman('vip-list', 'FILTER_TERBAYAR')"
               class="cursor-pointer rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-800 p-5 shadow-lg hover:brightness-110 transition">
@@ -223,7 +233,9 @@
             </div>
           </div>
 
+          <!-- DUA GRAFIK SEJAJAR: PROGRESS VENDOR & PROGRESS USER APPROVER + TOMBOL KIRIM TELEGRAM -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- GRAFIK KIRI: PROGRESS PER VENDOR -->
             <div class="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
               <div class="flex items-start justify-between gap-2 mb-3">
                 <div>
@@ -231,8 +243,9 @@
                   <h2 class="mt-1 text-sm font-bold text-white">Status Tagihan per Vendor</h2>
                   <p class="text-[11px] text-zinc-400">Klik batang grafik untuk detail kontrak</p>
                 </div>
-                <button onclick="kirimNotifKolektifTelegram('VENDOR')"
+                <button onclick="kirimNotifKolektifTelegram('VENDOR')" title="Kirim Pengingat Kolektif Vendor ke Telegram"
                   class="manajemen-only flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow hover:bg-sky-500 transition shrink-0">
+                  <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.14.18-.357.295-.6.295-.002 0-.003 0-.005 0l.213-3.054 5.56-5.022c.24-.213-.054-.334-.373-.121l-6.869 4.326-2.96-.924c-.64-.203-.658-.64.135-.954l11.566-4.458c.538-.196 1.006.128.832.94z"/></svg>
                   <span>Notif Vendor</span>
                 </button>
               </div>
@@ -249,6 +262,7 @@
               </div>
             </div>
 
+            <!-- GRAFIK KANAN: PROGRESS USER APPROVER (KHUSUS MANAJEMEN) -->
             <div class="manajemen-only rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
               <div class="flex items-start justify-between gap-2 mb-3">
                 <div>
@@ -256,8 +270,9 @@
                   <h2 class="mt-1 text-sm font-bold text-white">Antrean Tindak Lanjut per Pegawai</h2>
                   <p class="text-[11px] text-zinc-400">Menampilkan berkas belum selesai (di luar Terbayar)</p>
                 </div>
-                <button onclick="kirimNotifKolektifTelegram('USER')"
+                <button onclick="kirimNotifKolektifTelegram('USER')" title="Kirim Pengingat Kolektif User Approver ke Telegram"
                   class="flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-white shadow hover:bg-sky-500 transition shrink-0">
+                  <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.14.18-.357.295-.6.295-.002 0-.003 0-.005 0l.213-3.054 5.56-5.022c.24-.213-.054-.334-.373-.121l-6.869 4.326-2.96-.924c-.64-.203-.658-.64.135-.954l11.566-4.458c.538-.196 1.006.128.832.94z"/></svg>
                   <span>Notif User</span>
                 </button>
               </div>
@@ -275,6 +290,7 @@
           </div>
         </div>
 
+        <!-- PANEL DASHBOARD AI (KHUSUS MANAJEMEN) -->
         <div id="panel-dash-ai" class="hidden space-y-5 manajemen-only">
           <div id="ai-warning-container" class="space-y-2"></div>
 
@@ -360,12 +376,12 @@
         </div>
       </section>
 
-      <!-- HALAMAN 2: DETAIL VIP -->
+      <!-- ================= HALAMAN 2: DETAIL KONTRAK MONITORING VIP ================= -->
       <section id="view-vip-list" class="hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="vip-list-title" class="text-lg font-bold text-white">Detail Transaksi Monitoring VIP</h2>
-            <p class="text-xs text-zinc-400">Pemantauan status tagihan VIP UP3 Muara Bungo</p>
+            <p class="text-xs text-zinc-400">Menampilkan 21 kolom lengkap sesuai TEMPLATE VIP.xlsx termasuk Status Approval</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="vip-filter-vendor" onchange="renderTabelVIP()" class="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-white">
@@ -412,12 +428,12 @@
         </div>
       </section>
 
-      <!-- HALAMAN 3: DETAIL AI -->
+      <!-- ================= HALAMAN 3: DETAIL KONTRAK MONITORING AI ================= -->
       <section id="view-ai-list" class="hidden space-y-4 manajemen-only">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="ai-list-title" class="text-lg font-bold text-white">Detail Kontrak Anggaran Investasi (AI)</h2>
-            <p class="text-xs text-zinc-400">Data lengkap kontrak AI • Manajemen dapat mengedit seluruh kolom</p>
+            <p class="text-xs text-zinc-400">Data lengkap kontrak AI sesuai TEMPLATE.xlsx • Manajemen dapat mengedit seluruh kolom</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="ai-table-filter-jenis" onchange="renderTabelAI()" class="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-white">
@@ -457,12 +473,12 @@
         </div>
       </section>
 
-      <!-- HALAMAN 4: LOGSHEET -->
+      <!-- ================= HALAMAN 4: LOGSHEET AUDIT PERUBAHAN ================= -->
       <section id="view-logsheet" class="hidden space-y-4 manajemen-only">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold text-white">Logsheet Audit Perubahan Sistem</h2>
-            <p class="text-xs text-zinc-400">Rekam jejak otomatis setiap perubahan data</p>
+            <p class="text-xs text-zinc-400">Rekam jejak otomatis setiap perubahan data (Siapa, Kapan, Modul, Kolom, Nilai Lama → Baru, dan Device ID)</p>
           </div>
           <input type="text" id="logsheet-search" onkeyup="renderLogsheet()" placeholder="Filter user / no kontrak / device ID..."
             class="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-white w-64" />
@@ -487,11 +503,11 @@
         </div>
       </section>
 
-      <!-- HALAMAN 5: TEMPLATE -->
+      <!-- ================= HALAMAN 5: TEMPLATE & HISTORIS UPLOAD ================= -->
       <section id="view-template" class="hidden space-y-5 manajemen-only">
         <div>
           <h2 class="text-lg font-bold text-white">Template & Rekapitulasi Data Excel</h2>
-          <p class="text-xs text-zinc-400">Unduh template kosong, unggah pembaruan data, atau unduh ulang file historis</p>
+          <p class="text-xs text-zinc-400">Unduh template kosong (sudah termasuk kolom Status Approval), unggah pembaruan data, atau unduh ulang file historis</p>
         </div>
 
         <div id="upload-banner" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300"></div>
@@ -525,7 +541,7 @@
         </div>
 
         <div class="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-          <h3 class="text-sm font-bold text-white mb-3">Historis Upload Data</h3>
+          <h3 class="text-sm font-bold text-white mb-3">Historis Upload Data (Dapat Diunduh Kembali)</h3>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="border-b border-zinc-800 text-zinc-400">
@@ -544,12 +560,12 @@
         </div>
       </section>
 
-      <!-- HALAMAN 6: MASTER APPROVAL -->
+      <!-- ================= HALAMAN 6: KELOLA USER & STATUS APPROVAL (KHUSUS MANAJEMEN) ================= -->
       <section id="view-master-approval" class="hidden space-y-4 manajemen-only">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold text-white">Kelola Nama User & Status Approval</h2>
-            <p class="text-xs text-zinc-400">Pemetaan otomatis pejabat/pegawai tujuan notifikasi approval</p>
+            <p class="text-xs text-zinc-400">Atur pemetaan otomatis pejabat/pegawai tujuan notifikasi approval (dapat diubah sewaktu-waktu saat terjadi rotasi pegawai)</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input type="text" id="search-master-approval" onkeyup="renderTabelMasterApproval()" placeholder="Cari status / nama pegawai..."
@@ -575,11 +591,34 @@
         </div>
       </section>
 
-      <!-- HALAMAN 7: BPM -->
+      <!-- ================= HALAMAN 7: BPM & PANDUAN VIP ================= -->
       <section id="view-bpm" class="hidden space-y-5">
         <div>
           <h2 class="text-lg font-bold text-white">Business Process Model (BPM) & Panduan Status VIP</h2>
-          <p class="text-xs text-zinc-400">Matriks pemetaan resmi 32 kombinasi status VIP UP3 Muara Bungo</p>
+          <p class="text-xs text-zinc-400">Matriks pemetaan resmi 32 kombinasi status Vendor Invoicing Portal (VIP) UP3 Muara Bungo</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
+          <div class="rounded-xl border border-zinc-700 bg-zinc-900 p-3.5">
+            <div class="font-bold text-zinc-300">1. Pengajuan Vendor</div>
+            <p class="mt-1 text-[11px] text-zinc-400">Vendor membuat draft & submit tagihan beserta kelengkapan dokumen di VIP.</p>
+          </div>
+          <div class="rounded-xl border border-rose-500/40 bg-rose-950/20 p-3.5">
+            <div class="font-bold text-rose-400">2. Revisi / Ditolak</div>
+            <p class="mt-1 text-[11px] text-zinc-400">Berkas/Pajak/Hardcopy ditolak User TL, Tax Admin, atau Keuangan Pusat; wajib diperbarui vendor.</p>
+          </div>
+          <div class="rounded-xl border border-amber-500/40 bg-amber-950/20 p-3.5">
+            <div class="font-bold text-amber-400">3. Verifikasi Unit & Pajak</div>
+            <p class="mt-1 text-[11px] text-zinc-400">Pemeriksaan User TL, Verifikasi Tax Admin (KU), penerimaan Hardcopy di loket, dan Approval Asman.</p>
+          </div>
+          <div class="rounded-xl border border-sky-500/40 bg-sky-950/20 p-3.5">
+            <div class="font-bold text-sky-400">4. Verifikasi Pusat & UID</div>
+            <p class="mt-1 text-[11px] text-zinc-400">Persetujuan MUP3, Approval UID S2JB, verifikasi Keuangan Pusat, dan antrean pembayaran.</p>
+          </div>
+          <div class="rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-3.5">
+            <div class="font-bold text-emerald-400">5. Terbayar (Lunas)</div>
+            <p class="mt-1 text-[11px] text-zinc-400">Status <em>Pembayaran Lunas</em> — dana telah ditransfer ke rekening vendor.</p>
+          </div>
         </div>
 
         <div class="rounded-xl border border-zinc-800 bg-zinc-900/70 overflow-x-auto">
@@ -602,16 +641,16 @@
 
   <!-- MODAL EDIT DATA -->
   <div id="edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
         <h3 id="edit-modal-title" class="text-base font-bold text-white">Edit Data</h3>
         <button onclick="tutupEditModal()" class="text-zinc-400 hover:text-white text-lg">✕</button>
       </div>
-      <div id="vip-rocket-workspace" class="hidden w-full mb-4"></div>
       <form id="edit-modal-form" class="space-y-3 text-xs"></form>
     </div>
   </div>
 
+  <!-- PEMUATAN MODUL JS TERPISAH -->
   <script src="monitoring_vip.js"></script>
   <script src="monitoring_ai.js"></script>
   <script src="approval_vip.js"></script>
