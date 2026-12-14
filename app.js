@@ -315,7 +315,7 @@ function bukaModalEditVIP(submissionNo) {
   const infoAksiVendor = cekTahapAksiVendor(updateStatus);
 
   indexCheckpointAktif = cariIndexCheckpointTerdekat(row);
-  indexSubStepSubmission = 0;
+  indexKelokanAktif = 0;
   const aturanAwal = dapatkanAturanCheckpoint(indexCheckpointAktif);
 
   document.getElementById('edit-modal-title').textContent = isVendor
@@ -378,9 +378,8 @@ function bukaModalEditVIP(submissionNo) {
       ${blokCeklisVendor}
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 space-y-2 mt-2">
-        <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">🚩 Jalur Bendera & 21 Level Progres VIP</div>
+        <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">🚗 Jalur Kelokan & Rel Terminal VIP</div>
         <div id="roket-lanes-container"></div>
-        <div class="h-64 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
         <div id="timeline-kontrak-riwayat" class="max-h-20 overflow-y-auto pt-1"></div>
       </div>
 
@@ -463,19 +462,17 @@ function bukaModalEditVIP(submissionNo) {
       </div>
     </div>
 
-    <div class="rounded-xl border border-emerald-500/35 bg-zinc-950/85 p-2.5 space-y-2.5 mb-3">
+    <div class="rounded-xl border border-emerald-500/35 bg-zinc-950/85 p-2.5 space-y-2 mb-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-400">🚀 Jalur Checkpoint Bendera & Mini-Step Submission</span>
-        <span class="text-[9.5px] text-zinc-400">Klik mini-step (Latest ➔ Hardcopy ➔ Tax) atau tombol Maju/Mundur</span>
+        <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-400">🚗 Jalur Kelokan Submission & Rel Terminal</span>
+        <span class="text-[9.5px] text-zinc-400">Klik kelokan submission atau terminal rel untuk menggerakkan 🚗</span>
       </div>
 
       <div id="roket-lanes-container"></div>
-
-      <div class="h-64 w-full pt-1"><canvas id="chartTimelineKontrak"></canvas></div>
       <div id="timeline-kontrak-riwayat" class="max-h-20 overflow-y-auto pt-1"></div>
     </div>
 
-    <!-- BAGIAN BAWAH: OTOMATIS TERISI DARI CHECKPOINT ROKET (KECUALI CATATAN PROGRES) -->
+    <!-- BAGIAN BAWAH: OTOMATIS TERISI DARI POSISI MOBIL 🚗 (KECUALI CATATAN PROGRES) -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
       <div>
         <label class="text-[10px] text-zinc-400">Requestor (User Submit • Otomatis)</label>
@@ -494,15 +491,15 @@ function bukaModalEditVIP(submissionNo) {
         <input type="number" id="ed-vip-nilai" readonly value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-emerald-400 font-semibold cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-[10px] text-zinc-400">Latest Submission Status (Otomatis dari 🚀)</label>
+        <label class="text-[10px] text-zinc-400">Latest Submission Status (Otomatis dari 🚗)</label>
         <input type="text" id="ed-vip-latest" readonly value="${latestAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-sky-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-[10px] text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚀)</label>
+        <label class="text-[10px] text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚗)</label>
         <input type="text" id="ed-vip-hardcopy" readonly value="${hardcopyAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-amber-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-[10px] text-zinc-400">Tax Verification Status (Otomatis dari 🚀)</label>
+        <label class="text-[10px] text-zinc-400">Tax Verification Status (Otomatis dari 🚗)</label>
         <input type="text" id="ed-vip-tax" readonly value="${taxAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-purple-300 cursor-not-allowed" />
       </div>
       <div>
