@@ -1,11 +1,10 @@
 // ============================================================================
-// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, JALUR BENDERA & MINI-STEP SUBMISSION
+// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, JALUR KELOK MOBIL & REL TERMINAL
 // ============================================================================
 
 window.dataMasterApproval = [];
-let chartTimelineKontrakInstance = null;
 let indexCheckpointAktif = 0; // 0..31 (mengacu ke No. 1 s.d. No. 32 pada tabel BPM VIP)
-let indexSubStepSubmission = 0; // 0: Latest, 1: Hardcopy, 2: Tax (3 mini-jalur belok-belokan)
+let indexKelokanAktif = 0; // 0..2 (3 kelokan submission di dalam wilayah/checkpoint aktif)
 
 // 32 Aturan Resmi Monitoring Proses Tagihan di Vendor Invoicing Portal (No. 1 s.d. No. 32)
 const ATURAN_32_PORTAL_VIP = [
@@ -39,34 +38,8 @@ const ATURAN_32_PORTAL_VIP = [
   { no: 28, update: "Dokumen Tagihan Dibatalkan", latest: "Dokumen Tagihan Dibatalkan", hardcopy: "-", tax: "-" },
   { no: 29, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 30, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "-", tax: "-" },
-  { no: 31, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 32, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sedang Diverifikasi" }
-];
-
-// 21 Level Utama Grafik Roket di bawah (indeks 0 = paling bawah, indeks 20 = puncak/tujuan akhir)
-// Verifikasi TAX Admin (KU) dibuat 2 level terpisah dan diletakkan sebagai tujuan akhir di puncak (level 19 & 20)
-const LEVEL_21_GRAFIK_ROKET = [
-  "Dokumen Tagihan Dibatalkan",
-  "Pengajuan Tagihan Oleh Vendor",
-  "Hardcopy Belum diterima di KU",
-  "Tagihan Ditolak keuangan Unit",
-  "Tagihan Ditolak keuangan Pusat",
-  "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)",
-  "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)",
-  "Persetujuan User Perlu Di periksa kembali",
-  "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)",
-  "Menunggu Persetujuan MUP3",
-  "Menunggu Persetujuan Harcopy (User TL Keu)",
-  "Persetujuan Asman KU",
-  "Menunggu Verifikasi PLN Pusat",
-  "Menunggu Approval UID",
-  "Menunggu Pembayaran",
-  "Terbayar",
-  "Selesai / Terbayar",
-  "Verifikasi Lanjutan",
-  "Antrean Finalisasi",
-  "Verifikasi TAX Admin (KU) - Tahap 1",
-  "Verifikasi TAX Admin (KU) - Tahap 2 (Finish)"
+  { no: 31, update: "Verifikasi TAX Admin (KU) - Tahap 1", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 32, update: "Verifikasi TAX Admin (KU) - Tahap 2 (Finish)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sedang Diverifikasi" }
 ];
 
 const URUTAN_UPDATE_STATUS_BPM = ATURAN_32_PORTAL_VIP.map(a => a.update);
@@ -112,34 +85,6 @@ function dapatkanPasanganKolomBPM(targetUpdateStatus) {
     hardcopy: item.hardcopy,
     tax: item.tax
   };
-}
-
-function petaKeLevel21Grafik(aturanObj) {
-  const updLow = (aturanObj.update || '').trim().toLowerCase();
-  if (aturanObj.no === 31) return 19; // Verifikasi TAX Admin (KU) - Tahap 1
-  if (aturanObj.no === 32) return 20; // Verifikasi TAX Admin (KU) - Tahap 2 (Finish)
-  if (updLow.includes('verifikasi tax admin (ku)')) {
-    return (aturanObj.tax || '').toLowerCase().includes('sedang') ? 20 : 19;
-  }
-
-  const idxMatch = LEVEL_21_GRAFIK_ROKET.findIndex(l => l.toLowerCase() === updLow);
-  if (idxMatch !== -1 && idxMatch < 19) return idxMatch;
-
-  if (updLow.includes('pembayaran')) return 14;
-  if (updLow.includes('uid')) return 13;
-  if (updLow.includes('pusat')) return 12;
-  if (updLow.includes('asman ku')) return 11;
-  if (updLow.includes('harcopy')) return 10;
-  if (updLow.includes('mup3')) return 9;
-  if (updLow.includes('didraf')) return 8;
-  if (updLow.includes('periksa')) return 7;
-  if (updLow.includes('pembaharuan')) return 6;
-  if (updLow.includes('draft')) return 5;
-  if (updLow.includes('keuangan pusat')) return 4;
-  if (updLow.includes('keuangan unit')) return 3;
-  if (updLow.includes('hardcopy belum')) return 2;
-  if (updLow.includes('vendor')) return 1;
-  return 0;
 }
 
 function cekTahapAksiVendor(updateStatus) {
@@ -209,22 +154,9 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   return requestor ? requestor.trim() : 'Menunggu Tindak Lanjut';
 }
 
-function buatIkonRoketCanvas() {
-  const c = document.createElement('canvas');
-  c.width = 28;
-  c.height = 28;
-  const ctx = c.getContext('2d');
-  ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('🚀', 14, 15);
-  return c;
-}
-
-// Sinkronkan checkpoint bendera & sub-step submission ke form di bawah
-function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru, subStepBaru = 0) {
+function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru, idxKelokanBaru = 0) {
   indexCheckpointAktif = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 1, idxCPBaru));
-  indexSubStepSubmission = Math.max(0, Math.min(2, subStepBaru));
+  indexKelokanAktif = Math.max(0, Math.min(2, idxKelokanBaru));
   const aturan = dapatkanAturanCheckpoint(indexCheckpointAktif);
 
   const elLatest = document.getElementById('ed-vip-latest');
@@ -246,54 +178,81 @@ function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru, subStepBaru = 0) {
   renderGrafikTimelineKontrak(rowAsli.submission_number, rowAsli, aturan);
 }
 
-// Melangkah maju melewati 3 mini-jalur submission di checkpoint saat ini, lalu ke bendera berikutnya
 function langkahMajuRoket(rowAsli) {
-  if (indexSubStepSubmission < 2) {
-    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexSubStepSubmission + 1);
+  if (indexKelokanAktif < 2) {
+    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexKelokanAktif + 1);
   } else if (indexCheckpointAktif < ATURAN_32_PORTAL_VIP.length - 1) {
     sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif + 1, 0);
   }
 }
 
-// Kembali mundur jika salah pilih mini-jalur atau bendera checkpoint
 function langkahMundurRoket(rowAsli) {
-  if (indexSubStepSubmission > 0) {
-    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexSubStepSubmission - 1);
+  if (indexKelokanAktif > 0) {
+    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexKelokanAktif - 1);
   } else if (indexCheckpointAktif > 0) {
     sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif - 1, 2);
   }
 }
 
-// Render Jalur Checkpoint Berbendera (🚩) + 3 Mini-Jalur Belok-Belokan Submission
-function renderJalurCheckpointFlappy(row, aturanAktif = null) {
+// Bangun wilayah-wilayah utama sesuai Update Status (dengan 2 terminal akhir Verifikasi TAX Admin KU)
+function bangunWilayahUtamaTerminal() {
+  const seen = new Set();
+  const wilayah = [];
+
+  ATURAN_32_PORTAL_VIP.forEach((item, idx) => {
+    const key = item.update.trim().toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      wilayah.push({
+        kodeTerminal: `T-${wilayah.length + 1}`,
+        noAturan: item.no,
+        idxAturan: idx,
+        updateStatus: item.update,
+        latest: item.latest,
+        hardcopy: item.hardcopy,
+        tax: item.tax
+      });
+    }
+  });
+
+  return wilayah;
+}
+
+// Render Jalur Rel Horizontal Panjang ke Samping + Wilayah Checkpoint Berbendera + Jalur Kelokan Submission + Mobil 🚗
+async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = null) {
+  window._rowVIPAktif = row;
   const container = document.getElementById('roket-lanes-container');
+  const listLogEl = document.getElementById('timeline-kontrak-riwayat');
   if (!container) return;
 
   const isManajemen = userProfile && userProfile.role === 'manajemen';
-  const aktif = aturanAktif || dapatkanAturanCheckpoint(indexCheckpointAktif);
-  const idxAktif = aktif.no - 1;
+  const aktif = overrideAturan || dapatkanAturanCheckpoint(indexCheckpointAktif);
+  const wilayahList = bangunWilayahUtamaTerminal();
 
-  // Tampilkan 4 wilayah checkpoint berbendera agar tiap wilayah punya ruang untuk 3 mini-jalur belok-belokan
-  const startIdx = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 4, idxAktif));
-  const wilayahList = ATURAN_32_PORTAL_VIP.slice(startIdx, startIdx + 4);
-  const finish32 = ATURAN_32_PORTAL_VIP[31];
+  // Cari wilayah terminal terdekat dengan aturan aktif
+  let idxWilayahAktif = wilayahList.findIndex(w => w.noAturan === aktif.no);
+  if (idxWilayahAktif === -1) {
+    idxWilayahAktif = wilayahList.findIndex(w => w.updateStatus.toLowerCase() === aktif.update.toLowerCase());
+  }
+  if (idxWilayahAktif === -1) idxWilayahAktif = 0;
 
-  const miniSteps = [
-    { key: 0, label: '1. Latest', val: aktif.latest || '-', warna: 'border-sky-400 text-sky-300 bg-sky-950/50', yTop: '24%' },
-    { key: 1, label: '2. Hardcopy', val: aktif.hardcopy || '-', warna: 'border-amber-400 text-amber-300 bg-amber-950/50', yTop: '52%' },
-    { key: 2, label: '3. Tax', val: aktif.tax || '-', warna: 'border-purple-400 text-purple-300 bg-purple-950/50', yTop: '80%' }
+  const kelokanItems = [
+    { idx: 0, label: 'Kelokan 1 • Latest', val: aktif.latest || '-', xPct: 20, yPct: 26 },
+    { idx: 1, label: 'Kelokan 2 • Hardcopy', val: aktif.hardcopy || '-', xPct: 50, yPct: 72 },
+    { idx: 2, label: 'Kelokan 3 • Tax', val: aktif.tax || '-', xPct: 80, yPct: 32 }
   ];
+  const kelokanAktifObj = kelokanItems[indexKelokanAktif] || kelokanItems[0];
 
   container.innerHTML = `
-    <div class="rounded-xl border border-zinc-800 bg-zinc-950/90 p-2.5 space-y-2.5">
-      <!-- Header Kontrol Wilayah & Mini-Jalur -->
+    <div class="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 space-y-2.5">
+      <!-- Bar Kontrol Atas -->
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-        <div class="text-[11px] text-zinc-300">
-          <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-            🚩 CP #${aktif.no}/32
+        <div class="text-[10.5px] text-zinc-300 flex flex-wrap items-center gap-1.5">
+          <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300">
+            🚩 ${wilayahList[idxWilayahAktif]?.kodeTerminal || 'T-1'} (#${aktif.no}/32)
           </span>
-          <strong class="ml-1.5 text-white">${aktif.update}</strong>
-          <span class="ml-1.5 text-[10px] text-zinc-400">• Jalur: <span class="text-emerald-300 font-semibold">${miniSteps[indexSubStepSubmission].label}</span></span>
+          <strong class="text-white">${aktif.update}</strong>
+          <span class="text-[9.5px] text-amber-300">• ${kelokanAktifObj.label}</span>
         </div>
 
         ${isManajemen ? `
@@ -318,94 +277,101 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
         ` : ''}
       </div>
 
-      <!-- WILAYAH CHECKPOINT BENDERA & 3 MINI-JALUR BELOK-BELOKAN -->
-      <div class="overflow-x-auto pb-1">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 min-w-[760px]">
-          ${wilayahList.map((cp) => {
-            const isWilayahRoket = cp.no === aktif.no;
-            const sudahLewat = cp.no < aktif.no;
+      <!-- WILAYAH AKTIF: JALUR BERKELOK SUBMISSION YANG DILALUI MOBIL 🚗 -->
+      <div class="relative rounded-xl border border-emerald-500/35 bg-gradient-to-r from-zinc-950 via-zinc-900/80 to-zinc-950 p-2.5">
+        <div class="flex items-center justify-between text-[9.5px] text-zinc-400 mb-1.5">
+          <span>🛣️ <strong class="text-emerald-300">Wilayah Jalur Kelokan: ${aktif.update}</strong></span>
+          <span>Klik kelokan submission untuk menggeser 🚗</span>
+        </div>
 
-            const stepsWilayah = [
-              { idx: 0, tag: 'Latest', text: cp.latest || '-', topPx: 26 },
-              { idx: 1, tag: 'Hardcopy', text: cp.hardcopy || '-', topPx: 66 },
-              { idx: 2, tag: 'Tax', text: cp.tax || '-', topPx: 106 }
-            ];
+        <div class="relative h-28 w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/90">
+          <!-- Kurva Jalur Berkelok SVG -->
+          <svg viewBox="0 0 1000 120" preserveAspectRatio="none" class="absolute inset-0 h-full w-full">
+            <path d="M 40 60 C 140 12, 240 12, 330 34 C 420 56, 450 96, 540 88 C 630 80, 710 18, 820 38 C 885 50, 930 60, 965 60"
+              fill="none" stroke="#27272a" stroke-width="10" stroke-linecap="round" />
+            <path d="M 40 60 C 140 12, 240 12, 330 34 C 420 56, 450 96, 540 88 C 630 80, 710 18, 820 38 C 885 50, 930 60, 965 60"
+              fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="8 6" stroke-linecap="round" />
+          </svg>
 
+          <!-- Titik Kelokan 1, 2, 3 (Latest, Hardcopy, Tax) -->
+          ${kelokanItems.map((k) => {
+            const isDipilih = indexKelokanAktif === k.idx;
             return `
-              <div class="relative rounded-xl border ${
-                isWilayahRoket
-                  ? 'border-emerald-400/80 bg-gradient-to-b from-sky-950/60 via-zinc-900 to-emerald-950/50 shadow-md shadow-emerald-950/50'
-                  : sudahLewat
-                    ? 'border-emerald-800/60 bg-zinc-900/60'
-                    : 'border-zinc-800 bg-zinc-900/40'
-              } p-2 flex flex-col justify-between min-h-[168px]">
-                <!-- Bendera Checkpoint Update Status Utama -->
-                <button type="button"
-                  ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1}, 0)"` : 'disabled'}
-                  class="flex items-start justify-between gap-1 text-left border-b border-zinc-800/80 pb-1.5 mb-1.5 ${isManajemen ? 'hover:opacity-90 cursor-pointer' : ''}">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1">
-                      <span class="text-xs">${cp.no === 32 ? '🏁' : '🚩'}</span>
-                      <span class="text-[9.5px] font-extrabold text-emerald-300">#${cp.no}</span>
-                    </div>
-                    <div class="text-[10px] font-bold text-white leading-tight line-clamp-2 mt-0.5">
-                      ${cp.update}
-                    </div>
-                  </div>
-                </button>
-
-                <!-- 3 Mini-Jalur Belok-Belokan (Latest -> Hardcopy -> Tax) di dalam Wilayah -->
-                <div class="relative space-y-1.5 my-auto">
-                  ${stepsWilayah.map((st) => {
-                    const aktifStep = isWilayahRoket && indexSubStepSubmission === st.idx;
-                    const lewatStep = sudahLewat || (isWilayahRoket && indexSubStepSubmission > st.idx);
-
-                    return `
-                      <button type="button"
-                        ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1}, ${st.idx})"` : 'disabled'}
-                        class="w-full rounded-lg border px-2 py-1 text-left transition-all duration-300 flex items-center justify-between gap-1.5 ${
-                          aktifStep
-                            ? 'border-emerald-400 bg-emerald-950/70 ring-1 ring-emerald-400/50'
-                            : lewatStep
-                              ? 'border-zinc-700/80 bg-zinc-900/90 hover:border-emerald-500/60'
-                              : 'border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-600'
-                        } ${isManajemen ? 'cursor-pointer' : ''}">
-                        <div class="min-w-0 flex-1">
-                          <div class="flex items-center gap-1">
-                            <span class="inline-block h-1.5 w-1.5 rounded-full ${
-                              st.idx === 0 ? 'bg-sky-400' : st.idx === 1 ? 'bg-amber-400' : 'bg-purple-400'
-                            }"></span>
-                            <span class="text-[8.5px] font-bold uppercase tracking-wide text-zinc-400">${st.tag}</span>
-                            ${lewatStep && !aktifStep ? `<span class="text-[8px] text-emerald-400">✓</span>` : ''}
-                          </div>
-                          <div class="text-[9.5px] font-semibold text-zinc-200 truncate" title="${st.text}">
-                            ${st.text}
-                          </div>
-                        </div>
-                        ${aktifStep ? `<span class="text-base leading-none shrink-0 animate-pulse">🚀</span>` : `<span class="text-[9px] text-zinc-600 shrink-0">↳</span>`}
-                      </button>
-                    `;
-                  }).join('')}
+              <button type="button"
+                style="left: ${k.xPct}%; top: ${k.yPct}%;"
+                ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${aktif.no - 1}, ${k.idx})"` : 'disabled'}
+                class="absolute -translate-x-1/2 -translate-y-1/2 z-10 rounded-lg border px-2 py-1 text-left transition-all duration-300 max-w-[185px] ${
+                  isDipilih
+                    ? 'border-emerald-400 bg-zinc-900 shadow-lg shadow-emerald-950/80 ring-1 ring-emerald-400'
+                    : 'border-zinc-700 bg-zinc-900/90 opacity-85 hover:opacity-100 hover:border-emerald-500/60'
+                } ${isManajemen ? 'cursor-pointer' : ''}">
+                <div class="text-[8.5px] font-bold uppercase tracking-wide ${isDipilih ? 'text-emerald-300' : 'text-zinc-400'}">
+                  ${k.label}
                 </div>
-              </div>
+                <div class="text-[9px] text-white truncate" title="${k.val}">${k.val}</div>
+              </button>
             `;
           }).join('')}
+
+          <!-- Mobil 🚗 Melaju Mengikuti Kelokan -->
+          <div
+            style="left: calc(${kelokanAktifObj.xPct}% + 26px); top: calc(${kelokanAktifObj.yPct}% - 14px);"
+            class="pointer-events-none z-20 -translate-x-1/2 -translate-y-1/2 text-lg transition-all duration-500 ease-out drop-shadow-[0_0_8px_rgba(52,211,153,0.8)]">
+            🚗
+          </div>
         </div>
       </div>
 
-      <!-- Baris Ujung Finish #32 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-[10px]">
-        <div class="text-zinc-300 truncate">
-          <span class="font-bold text-emerald-400">🏁 Finish #32:</span>
-          <strong class="text-white">${finish32.update}</strong>
-          <span class="text-zinc-400">(${finish32.latest} • ${finish32.hardcopy} • ${finish32.tax})</span>
+      <!-- REL PANJANG KE SAMPING: TERMINAL UPDATE STATUS UTAMA (HINGGA FINISH) -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-[9.5px] text-zinc-400">
+          <span>🚆 <strong class="text-sky-300">Jalur Rel Terminal Status Utama</strong> (geser ke kanan untuk melihat terminal lanjutan hingga finish)</span>
+          <span class="text-zinc-500">Total ${wilayahList.length} terminal</span>
         </div>
-        ${isManajemen ? `
-          <button type="button" onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, 31, 2)"
-            class="rounded bg-zinc-800 border border-zinc-700 px-2 py-0.5 text-[9.5px] font-bold text-emerald-300 hover:bg-zinc-700 shrink-0">
-            Ke #32
-          </button>
-        ` : ''}
+
+        <div class="relative overflow-x-auto pb-2">
+          <div class="relative flex items-center gap-3 min-w-max px-2 py-3">
+            <!-- Garis Rel Horizontal -->
+            <div class="pointer-events-none absolute left-4 right-4 top-1/2 -translate-y-1/2 h-1 bg-zinc-800"></div>
+            <div class="pointer-events-none absolute left-4 right-4 top-1/2 -translate-y-1/2 h-0.5 border-t border-dashed border-emerald-500/60"></div>
+
+            ${wilayahList.map((w, idxW) => {
+              const isAktif = idxW === idxWilayahAktif;
+              const sudahLewat = idxW < idxWilayahAktif;
+              const isFinish = idxW === wilayahList.length - 1;
+
+              return `
+                <div class="relative z-10 flex flex-col items-center w-40 shrink-0">
+                  <!-- Posisi Mobil 🚗 di atas Terminal Aktif -->
+                  <div class="h-5 flex items-center justify-center text-sm">
+                    ${isAktif ? `<span class="animate-bounce" title="Posisi saat ini">🚗</span>` : ''}
+                  </div>
+
+                  <!-- Tiang & Bendera Checkpoint Terminal -->
+                  <button type="button"
+                    ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${w.idxAturan}, 0)"` : 'disabled'}
+                    class="w-full rounded-lg border px-2 py-1.5 text-left transition-all duration-300 ${
+                      isAktif
+                        ? 'border-emerald-400 bg-emerald-950/60 shadow-md shadow-emerald-950/70'
+                        : sudahLewat
+                          ? 'border-emerald-700/60 bg-zinc-900 hover:border-emerald-500'
+                          : 'border-zinc-800 bg-zinc-900/70 hover:border-zinc-600'
+                    } ${isManajemen ? 'cursor-pointer' : ''}">
+                    <div class="flex items-center justify-between text-[8.5px]">
+                      <span class="font-bold ${isAktif ? 'text-emerald-300' : 'text-zinc-400'}">
+                        ${isFinish ? '🏁' : '🚩'} ${w.kodeTerminal} (#${w.noAturan})
+                      </span>
+                      ${sudahLewat ? `<span class="text-emerald-400">✓</span>` : ''}
+                    </div>
+                    <div class="mt-0.5 text-[9.5px] font-bold text-white leading-tight line-clamp-2" title="${w.updateStatus}">
+                      ${w.updateStatus}
+                    </div>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
       </div>
     </div>
   `;
@@ -415,132 +381,19 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
   document.getElementById('sel-cp-langsung')?.addEventListener('change', (ev) => {
     sinkronkanFormDenganCheckpoint(row, Number(ev.target.value), 0);
   });
-}
-
-// Render Grafik 21 Level Utama (Verifikasi TAX Admin KU dibuat 2 level & menjadi tujuan akhir di atas)
-async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = null) {
-  window._rowVIPAktif = row;
-  const aktif = overrideAturan || dapatkanAturanCheckpoint(indexCheckpointAktif);
-  renderJalurCheckpointFlappy(row, aktif);
-
-  const canvas = document.getElementById('chartTimelineKontrak');
-  const listLogEl = document.getElementById('timeline-kontrak-riwayat');
-  if (!canvas) return;
-
-  const isManajemen = userProfile && userProfile.role === 'manajemen';
-
-  const { data: logs } = await db
-    .from('audit_log_mbo')
-    .select('*')
-    .eq('modul', 'VIP')
-    .eq('record_key', submissionNo)
-    .order('created_at', { ascending: true });
-
-  const titikWaktu = [];
-  const titikLevel21 = [];
-  const titikTooltip = [];
-
-  const tglAwal = row.submission_date
-    ? new Date(row.submission_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
-    : 'Awal';
-  titikWaktu.push(tglAwal);
-  titikLevel21.push(1);
-  titikTooltip.push('Pengajuan Tagihan Oleh Vendor (Awal Masuk)');
-
-  (logs || []).forEach(l => {
-    const fLow = (l.field_diubah || '').toLowerCase();
-    if (!['update_status', 'latest_submission_status', 'hardcopy_submission_status', 'tax_verification_status', 'status_pemberkasan'].includes(fLow)) {
-      return;
-    }
-    const wkt = new Date(l.created_at).toLocaleString('id-ID', {
-      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
-    });
-    const idxLog = cariIndexCheckpointTerdekat({ ...row, [l.field_diubah]: l.nilai_baru });
-    const atLog = dapatkanAturanCheckpoint(idxLog);
-    const lvlLog = petaKeLevel21Grafik(atLog);
-    titikWaktu.push(wkt);
-    titikLevel21.push(lvlLog);
-    titikTooltip.push(`#${atLog.no} ${atLog.update} (L: ${atLog.latest} | H: ${atLog.hardcopy} | T: ${atLog.tax})`);
-  });
-
-  const levelKini = petaKeLevel21Grafik(aktif);
-  const wktKini = `#${aktif.no} (${['Latest', 'Hardcopy', 'Tax'][indexSubStepSubmission]}) 🚀`;
-  titikWaktu.push(wktKini);
-  titikLevel21.push(levelKini);
-  titikTooltip.push(`🚀 #${aktif.no} ${aktif.update} — Latest: ${aktif.latest} | Hardcopy: ${aktif.hardcopy} | Tax: ${aktif.tax}`);
-
-  const ikonRoket = buatIkonRoketCanvas();
-  const pointStyles = titikLevel21.map((_, i) => (i === titikLevel21.length - 1 ? ikonRoket : 'circle'));
-  const pointRadii = titikLevel21.map((_, i) => (i === titikLevel21.length - 1 ? 13 : 3.5));
-
-  if (chartTimelineKontrakInstance) chartTimelineKontrakInstance.destroy();
-  chartTimelineKontrakInstance = new Chart(canvas.getContext('2d'), {
-    type: 'line',
-    data: {
-      labels: titikWaktu,
-      datasets: [{
-        label: 'Progres 21 Level VIP',
-        data: titikLevel21,
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.14)',
-        borderWidth: 2,
-        pointStyle: pointStyles,
-        pointRadius: pointRadii,
-        pointHoverRadius: titikLevel21.map((_, i) => (i === titikLevel21.length - 1 ? 16 : 5)),
-        pointBackgroundColor: '#38bdf8',
-        pointBorderColor: '#ffffff',
-        fill: true,
-        tension: 0.25
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      onClick: (evt, elements) => {
-        if (!isManajemen) return;
-        if (elements.length > 0 && elements[0].index === titikLevel21.length - 1) {
-          langkahMajuRoket(row);
-        }
-      },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          titleFont: { size: 10 },
-          bodyFont: { size: 10 },
-          callbacks: {
-            label: (ctx) => titikTooltip[ctx.dataIndex] || LEVEL_21_GRAFIK_ROKET[ctx.parsed.y]
-          }
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: 'rgba(39, 39, 42, 0.5)' },
-          ticks: { color: '#a1a1aa', font: { size: 9 } }
-        },
-        y: {
-          min: 0,
-          max: 20,
-          grid: { color: 'rgba(39, 39, 42, 0.55)' },
-          ticks: {
-            stepSize: 1,
-            autoSkip: false,
-            color: '#d4d4d8',
-            font: { size: 8.5 },
-            callback: (val) => {
-              const lbl = LEVEL_21_GRAFIK_ROKET[Number(val)] || '';
-              return lbl.length > 34 ? lbl.slice(0, 32) + '..' : lbl;
-            }
-          }
-        }
-      }
-    }
-  });
 
   if (listLogEl) {
+    const { data: logs } = await db
+      .from('audit_log_mbo')
+      .select('*')
+      .eq('modul', 'VIP')
+      .eq('record_key', submissionNo)
+      .order('created_at', { ascending: false });
+
     if (!logs || logs.length === 0) {
-      listLogEl.innerHTML = `<div class="text-[10px] text-zinc-500 italic">Belum ada riwayat perubahan tercatat. ${isManajemen ? 'Klik jalur bendera/mini-step atau Maju/Mundur.' : ''}</div>`;
+      listLogEl.innerHTML = `<div class="text-[10px] text-zinc-500 italic">Belum ada riwayat perubahan tercatat. ${isManajemen ? 'Klik kelokan submission atau terminal rel untuk mengatur posisi mobil 🚗.' : ''}</div>`;
     } else {
-      listLogEl.innerHTML = logs.slice().reverse().map(l => `
+      listLogEl.innerHTML = logs.map(l => `
         <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1 text-[10px]">
           <div class="truncate">
             <span class="font-semibold text-amber-300">${l.field_diubah}:</span>
@@ -609,7 +462,7 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   }
 
   const pesanLengkap =
-    `🚀 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
+    `🚗 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `🧾 <b>No Submission:</b> <code>${rowBaru.submission_number}</code>\n` +
     `🏢 <b>Vendor:</b> ${rowBaru.vendor_name || '-'}\n` +
