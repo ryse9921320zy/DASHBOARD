@@ -3,9 +3,8 @@
 // ============================================================================
 
 const SUPABASE_URL = 'https://zhorrsjhbdfegjqglicr.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpob3Jyc2poYmRmZWdqcWdsaWNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3ODk5MjAsImV4cCI6MjExMjM2NTkyMH0.R6KHEWBfRwMyC03UuqViUtbB0WfWdMTDt5rRfNiJ-Yg'; //
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpob3Jyc2poYmRmZWdqcWdsaWNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3ODk5MjAsImV4cCI6MjExMjM2NTkyMH0.R6KHEWBfRwMyC03UuqViUtbB0WfWdMTDt5rRfNiJ-Yg';
 
-// Konfigurasi Notifikasi Grup Telegram (Isi Token & Chat ID grup Anda)
 const TELEGRAM_BOT_TOKEN = '9252825392:AAFSibPKQk7A6QzO8fYPgyWTprfYgvy0qJw';
 const TELEGRAM_CHAT_ID = '-1005830916892';
 
@@ -70,8 +69,6 @@ setInterval(() => {
   }
 }, 1000);
 
-// ==================== AUTENTIKASI & HAK AKSES ROLE ====================
-
 async function cekSesiLogin() {
   const { data: { session } } = await db.auth.getSession();
   if (!session) {
@@ -128,8 +125,6 @@ async function logoutSistem() {
   location.reload();
 }
 
-// ==================== PEMUATAN DATA DARI SUPABASE ====================
-
 async function muatSemuaData() {
   if (!userProfile) return;
 
@@ -163,8 +158,6 @@ async function muatSemuaData() {
 
   document.getElementById('sync-time').textContent = 'Sync: ' + new Date().toLocaleTimeString('id-ID');
 }
-
-// ==================== NAVIGASI HALAMAN & SUBMENU ====================
 
 function toggleSubmenu(id) {
   const el = document.getElementById(id);
@@ -214,8 +207,6 @@ function bukaHalaman(page, subFilter = 'ALL') {
     renderTabelMasterApproval();
   }
 }
-
-// ==================== EDIT MODAL, AUDIT LOGSHEET & TELEGRAM BOT ====================
 
 async function kirimNotifikasiTelegram(pesanHtml) {
   if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN.includes('MASUKKAN')) return;
@@ -313,13 +304,15 @@ function bukaModalEditVIP(submissionNo) {
   const isTerbayar = kategori === 'Terbayar';
   const infoAksiVendor = cekTahapAksiVendor(updateStatus);
 
+  indexCheckpointAktif = cariIndexCheckpointTerdekat(row);
+  const aturanAwal = dapatkanAturanCheckpoint(indexCheckpointAktif);
+
   document.getElementById('edit-modal-title').textContent = isVendor
     ? `Detail & Konfirmasi Progres VIP: ${submissionNo}`
     : `Edit Transaksi VIP: ${submissionNo}`;
 
   const form = document.getElementById('edit-modal-form');
 
-  // === TAMPILAN KHUSUS ROLE VENDOR ===
   if (isVendor) {
     const sudahPernahCeklis = (row.status_pemberkasan || '').includes(`[KONFIRMASI VENDOR: ${infoAksiVendor.kode}]`);
 
@@ -373,14 +366,13 @@ function bukaModalEditVIP(submissionNo) {
 
       ${blokCeklisVendor}
 
-      <!-- JALUR ANIMASI HORIZONTAL & GRAFIK TIMELINE UPDATE STATUS BPM -->
       <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">🚀 Jalur & Grafik Timeline Update Status VIP</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">🚀 Lintasan Checkpoint & Grafik VIP (#1 - #32)</span>
           <span class="text-[10px] text-zinc-500">Posisi Roket = Progres Terkini</span>
         </div>
         <div id="roket-lanes-container"></div>
-        <div class="h-56 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
+        <div class="h-52 w-full"><canvas id="chartTimelineKontrak"></canvas></div>
         <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
       </div>
 
@@ -392,7 +384,7 @@ function bukaModalEditVIP(submissionNo) {
       </div>
     `;
 
-    renderGrafikTimelineKontrak(submissionNo, row);
+    renderGrafikTimelineKontrak(submissionNo, row, aturanAwal);
 
     form.onsubmit = async (ev) => {
       ev.preventDefault();
@@ -442,12 +434,11 @@ function bukaModalEditVIP(submissionNo) {
     return;
   }
 
-  // === TAMPILAN KHUSUS ROLE MANAJEMEN (JALUR ANIMASI HORIZONTAL + ROKET 🚀 + OTOMATIS TERISI) ===
+  // === TAMPILAN KHUSUS ROLE MANAJEMEN ===
   const statusLama = updateStatus;
-  const pasanganAwal = dapatkanPasanganKolomBPM(updateStatus);
-  const latestAwal = cleanVal(row.latest_submission_status) || pasanganAwal.latest;
-  const hardcopyAwal = cleanVal(row.hardcopy_submission_status) || pasanganAwal.hardcopy;
-  const taxAwal = cleanVal(row.tax_verification_status) || pasanganAwal.tax;
+  const latestAwal = cleanVal(row.latest_submission_status) || aturanAwal.latest;
+  const hardcopyAwal = cleanVal(row.hardcopy_submission_status) || aturanAwal.hardcopy;
+  const taxAwal = cleanVal(row.tax_verification_status) || aturanAwal.tax;
   const berkasAwal = cleanVal(row.status_pemberkasan) || (isTerbayar ? 'Selesai / Terbayar' : updateStatus);
 
   form.innerHTML = `
@@ -464,42 +455,21 @@ function bukaModalEditVIP(submissionNo) {
       </div>
     </div>
 
-    <!-- JALUR ANIMASI HORIZONTAL (LATEST, HARDCOPY, TAX) + GRAFIK TIMELINE ROKET 🚀 -->
     <div class="rounded-xl border border-emerald-500/40 bg-zinc-950/85 p-3.5 space-y-3 mb-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">🚀 Jalur & Timeline Progres VIP</span>
-          <p class="text-[10px] text-zinc-400">Menampilkan posisi roket pada jalur <strong>Latest</strong>, <strong>Hardcopy</strong>, dan <strong>Tax</strong> secara mengarah ke samping</p>
-        </div>
-        <button type="button" onclick="bukaPemilihRoketBPM()"
-          class="rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-amber-400 shadow">
-          🚀 Majukan Tahap Status
-        </button>
-      </div>
-
-      <!-- Panel Pemilih Update Status saat Roket 🚀 diklik -->
-      <div id="roket-quick-updater-panel" class="hidden rounded-xl border border-amber-500/50 bg-amber-950/30 p-3 space-y-2">
-        <label class="block text-[11px] font-bold text-amber-300">Pilih Update Status Baru (Otomatis mengisi jalur Latest, Hardcopy, Tax & data di bawah):</label>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <select id="roket-target-update-status" class="flex-1 rounded-lg border border-amber-500/50 bg-zinc-950 p-2 text-xs font-semibold text-white">
-            ${URUTAN_UPDATE_STATUS_BPM.map(st => `<option value="${st}" ${st.toLowerCase() === updateStatus.toLowerCase() ? 'selected' : ''}>${st}</option>`).join('')}
-          </select>
-          <button type="button" id="btn-terapkan-roket"
-            class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500 shrink-0">
-            Terapkan ke 🚀
-          </button>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">🚀 Lintasan Checkpoint VIP (#1 - #32)</span>
+          <p class="text-[10px] text-zinc-400">Pilih checkpoint mengarah ke samping (atau klik Maju / Mundur) sesuai posisi roket & tabel #32</p>
         </div>
       </div>
 
-      <!-- 3 Jalur Animasi Mengarah ke Samping -->
       <div id="roket-lanes-container"></div>
 
-      <!-- Grafik Garis Riwayat -->
-      <div class="h-56 w-full pt-1"><canvas id="chartTimelineKontrak"></canvas></div>
+      <div class="h-52 w-full pt-1"><canvas id="chartTimelineKontrak"></canvas></div>
       <div id="timeline-kontrak-riwayat" class="max-h-24 overflow-y-auto pt-1"></div>
     </div>
 
-    <!-- BAGIAN BAWAH: OTOMATIS TERISI DARI DATA & PILIHAN ROKET (KECUALI CATATAN PROGRES) -->
+    <!-- BAGIAN BAWAH: OTOMATIS TERISI DARI CHECKPOINT ROKET (KECUALI CATATAN PROGRES) -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div>
         <label class="text-zinc-400">Requestor (User Submit • Otomatis)</label>
@@ -548,26 +518,7 @@ function bukaModalEditVIP(submissionNo) {
     </div>
   `;
 
-  renderGrafikTimelineKontrak(submissionNo, row);
-
-  document.getElementById('btn-terapkan-roket')?.addEventListener('click', () => terapkanPilihanRoketBPM(row));
-
-  ['ed-vip-berkas', 'ed-vip-latest', 'ed-vip-hardcopy', 'ed-vip-tax', 'ed-vip-requestor'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('change', () => {
-        perbaruiPreviewStatusModalVIP(row);
-        const previewBpm = tentukanStatusBPM({
-          ...row,
-          latest_submission_status: document.getElementById('ed-vip-latest').value.trim(),
-          hardcopy_submission_status: document.getElementById('ed-vip-hardcopy').value.trim(),
-          tax_verification_status: document.getElementById('ed-vip-tax').value.trim(),
-          status_pemberkasan: document.getElementById('ed-vip-berkas').value.trim()
-        });
-        renderGrafikTimelineKontrak(submissionNo, row, previewBpm.updateStatus);
-      });
-    }
-  });
+  renderGrafikTimelineKontrak(submissionNo, row, aturanAwal);
 
   form.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -728,8 +679,6 @@ function bukaModalEditAI(noKontrak) {
   document.getElementById('edit-modal').classList.remove('hidden');
 }
 
-// ==================== RENDER LOGSHEET & TEMPLATE ====================
-
 function renderLogsheet() {
   const kw = (document.getElementById('logsheet-search')?.value || '').toLowerCase();
   const filtered = dataAuditLog.filter(l =>
@@ -794,8 +743,6 @@ async function downloadUlangHistoris(historyId) {
   a.download = `ARSIP_${item.nama_file}`;
   a.click();
 }
-
-// ==================== EKSPOR & IMPOR EXCEL VIP (21 KOLOM) & AI ====================
 
 async function downloadExcelVIP(kosong = false) {
   const wb = new ExcelJS.Workbook();
