@@ -1,45 +1,51 @@
 // ============================================================================
-// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, JALUR KELOK MOBIL & REL TERMINAL
+// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, REL KERETA U-TURN TOP-DOWN (I-XXXII)
 // ============================================================================
 
 window.dataMasterApproval = [];
-let indexCheckpointAktif = 0; // 0..31 (mengacu ke No. 1 s.d. No. 32 pada tabel BPM VIP)
-let indexKelokanAktif = 0; // 0..2 (3 kelokan submission di dalam wilayah/checkpoint aktif)
+let indexCheckpointAktif = 0; // 0..31 (mengacu ke I s.d. XXXII / No. 1 s.d. No. 32)
 
-// 32 Aturan Resmi Monitoring Proses Tagihan di Vendor Invoicing Portal (No. 1 s.d. No. 32)
+const ROMAWI_32 = [
+  'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII',
+  'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI',
+  'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV',
+  'XXV', 'XXVI', 'XXVII', 'XXVIII', 'XXIX', 'XXX', 'XXXI', 'XXXII'
+];
+
+// 32 Aturan Resmi Monitoring Proses Tagihan di Vendor Invoicing Portal (I s.d. XXXII)
 const ATURAN_32_PORTAL_VIP = [
-  { no: 1, update: "Hardcopy Belum diterima di KU", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 2, update: "Hardcopy Belum diterima di KU", latest: "Rekomendasi Pembayaran Sudah Diverifikasi", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 3, update: "Menunggu Pembayaran", latest: "Tagihan sudah Diverifikasi di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 4, update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 5, update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 6, update: "Menunggu Persetujuan Harcopy (User TL Keu)", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 7, update: "Menunggu Persetujuan MUP3", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 8, update: "Menunggu Verifikasi PLN Pusat", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 9, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sudah Disubmit", hardcopy: "-", tax: "-" },
-  { no: 10, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sedang Didraf", hardcopy: "-", tax: "-" },
-  { no: 11, update: "Persetujuan User Perlu Di periksa kembali", latest: "Persetujuan User Perlu Diperiksa Kembali", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 12, update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "-", tax: "-" },
-  { no: 13, update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 14, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Ditolak" },
-  { no: 15, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Sedang Didraf", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 16, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "-", tax: "Informasi Pajak Ditolak" },
-  { no: 17, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 18, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "-", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 19, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Perlu Diperbaharui", hardcopy: "-", tax: "-" },
-  { no: 20, update: "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)", latest: "Persetujuan User Sudah Didraf", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 21, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Ditolak", hardcopy: "-", tax: "-" },
-  { no: 22, update: "Tagihan Ditolak keuangan Pusat", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 23, update: "Tagihan Ditolak keuangan Unit", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Ditolak", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 24, update: "Persetujuan Asman KU", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 25, update: "Menunggu Approval UID", latest: "Rekomendasi Pembayaran Sudah Didraf", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 26, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperiksa Kembali", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 27, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 28, update: "Dokumen Tagihan Dibatalkan", latest: "Dokumen Tagihan Dibatalkan", hardcopy: "-", tax: "-" },
-  { no: 29, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 30, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "-", tax: "-" },
-  { no: 31, update: "Verifikasi TAX Admin (KU) - Tahap 1", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 32, update: "Verifikasi TAX Admin (KU) - Tahap 2 (Finish)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sedang Diverifikasi" }
+  { no: 1, romawi: "I", update: "Hardcopy Belum diterima di KU", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 2, romawi: "II", update: "Hardcopy Belum diterima di KU", latest: "Rekomendasi Pembayaran Sudah Diverifikasi", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 3, romawi: "III", update: "Menunggu Pembayaran", latest: "Tagihan sudah Diverifikasi di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 4, romawi: "IV", update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 5, romawi: "V", update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 6, romawi: "VI", update: "Menunggu Persetujuan Harcopy (User TL Keu)", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 7, romawi: "VII", update: "Menunggu Persetujuan MUP3", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 8, romawi: "VIII", update: "Menunggu Verifikasi PLN Pusat", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 9, romawi: "IX", update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sudah Disubmit", hardcopy: "-", tax: "-" },
+  { no: 10, romawi: "X", update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sedang Didraf", hardcopy: "-", tax: "-" },
+  { no: 11, romawi: "XI", update: "Persetujuan User Perlu Di periksa kembali", latest: "Persetujuan User Perlu Diperiksa Kembali", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 12, romawi: "XII", update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "-", tax: "-" },
+  { no: 13, romawi: "XIII", update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 14, romawi: "XIV", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Ditolak" },
+  { no: 15, romawi: "XV", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Sedang Didraf", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 16, romawi: "XVI", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "-", tax: "Informasi Pajak Ditolak" },
+  { no: 17, romawi: "XVII", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 18, romawi: "XVIII", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "-", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 19, romawi: "XIX", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Perlu Diperbaharui", hardcopy: "-", tax: "-" },
+  { no: 20, romawi: "XX", update: "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)", latest: "Persetujuan User Sudah Didraf", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 21, romawi: "XXI", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Ditolak", hardcopy: "-", tax: "-" },
+  { no: 22, romawi: "XXII", update: "Tagihan Ditolak keuangan Pusat", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 23, romawi: "XXIII", update: "Tagihan Ditolak keuangan Unit", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Ditolak", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 24, romawi: "XXIV", update: "Persetujuan Asman KU", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 25, romawi: "XXV", update: "Menunggu Approval UID", latest: "Rekomendasi Pembayaran Sudah Didraf", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 26, romawi: "XXVI", update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperiksa Kembali", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 27, romawi: "XXVII", update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 28, romawi: "XXVIII", update: "Dokumen Tagihan Dibatalkan", latest: "Dokumen Tagihan Dibatalkan", hardcopy: "-", tax: "-" },
+  { no: 29, romawi: "XXIX", update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 30, romawi: "XXX", update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "-", tax: "-" },
+  { no: 31, romawi: "XXXI", update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 32, romawi: "XXXII", update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sedang Diverifikasi" }
 ];
 
 const URUTAN_UPDATE_STATUS_BPM = ATURAN_32_PORTAL_VIP.map(a => a.update);
@@ -80,6 +86,7 @@ function dapatkanPasanganKolomBPM(targetUpdateStatus) {
   const item = ATURAN_32_PORTAL_VIP[idx !== -1 ? idx : 0];
   return {
     no: item.no,
+    romawi: item.romawi,
     updateStatus: item.update,
     latest: item.latest,
     hardcopy: item.hardcopy,
@@ -154,9 +161,8 @@ function cariNamaStatusApproval(updateStatus, requestor) {
   return requestor ? requestor.trim() : 'Menunggu Tindak Lanjut';
 }
 
-function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru, idxKelokanBaru = 0) {
+function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru) {
   indexCheckpointAktif = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 1, idxCPBaru));
-  indexKelokanAktif = Math.max(0, Math.min(2, idxKelokanBaru));
   const aturan = dapatkanAturanCheckpoint(indexCheckpointAktif);
 
   const elLatest = document.getElementById('ed-vip-latest');
@@ -178,47 +184,53 @@ function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru, idxKelokanBaru = 0) 
   renderGrafikTimelineKontrak(rowAsli.submission_number, rowAsli, aturan);
 }
 
-function langkahMajuRoket(rowAsli) {
-  if (indexKelokanAktif < 2) {
-    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexKelokanAktif + 1);
-  } else if (indexCheckpointAktif < ATURAN_32_PORTAL_VIP.length - 1) {
-    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif + 1, 0);
+// Hitung koordinat 32 titik tikungan petak U-turn (4 baris x 8 kolom serpentine dalam 1 layar)
+function hitungKoordinat32PetakU() {
+  const titik = [];
+  const cols = 8;
+  const xStart = 70;
+  const xStep = 122; // 70 .. 924 dalam viewBox 1000
+  const yRows = [48, 128, 208, 288]; // 4 jalur U-turn dalam viewBox 336
+
+  for (let i = 0; i < 32; i++) {
+    const row = Math.floor(i / cols);
+    const colInRow = i % cols;
+    // Baris genap (0, 2): kiri ke kanan; Baris ganjil (1, 3): kanan ke kiri (membentuk huruf U petak-petak)
+    const col = row % 2 === 0 ? colInRow : (cols - 1 - colInRow);
+    const arah = row % 2 === 0 ? 1 : -1;
+    titik.push({
+      idx: i,
+      no: i + 1,
+      romawi: ROMAWI_32[i],
+      x: xStart + col * xStep,
+      y: yRows[row],
+      row,
+      arah
+    });
   }
+  return titik;
 }
 
-function langkahMundurRoket(rowAsli) {
-  if (indexKelokanAktif > 0) {
-    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexKelokanAktif - 1);
-  } else if (indexCheckpointAktif > 0) {
-    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif - 1, 2);
-  }
-}
-
-// Bangun wilayah-wilayah utama sesuai Update Status (dengan 2 terminal akhir Verifikasi TAX Admin KU)
-function bangunWilayahUtamaTerminal() {
-  const seen = new Set();
-  const wilayah = [];
-
-  ATURAN_32_PORTAL_VIP.forEach((item, idx) => {
-    const key = item.update.trim().toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      wilayah.push({
-        kodeTerminal: `T-${wilayah.length + 1}`,
-        noAturan: item.no,
-        idxAturan: idx,
-        updateStatus: item.update,
-        latest: item.latest,
-        hardcopy: item.hardcopy,
-        tax: item.tax
-      });
+// Bangun SVG path petak huruf U siku-melengkung rapi dari I sampai XXXII
+function bangunPathRelPetakU(titikList) {
+  if (!titikList.length) return '';
+  let d = `M ${titikList[0].x} ${titikList[0].y}`;
+  for (let i = 1; i < titikList.length; i++) {
+    const prev = titikList[i - 1];
+    const curr = titikList[i];
+    if (prev.row === curr.row) {
+      d += ` L ${curr.x} ${curr.y}`;
+    } else {
+      // Tikungan huruf U petak di ujung kanan atau kiri
+      const offsetU = prev.arah === 1 ? 38 : -38;
+      const midY = (prev.y + curr.y) / 2;
+      d += ` L ${prev.x + offsetU} ${prev.y} Q ${prev.x + offsetU + (prev.arah * 14)} ${midY}, ${curr.x + offsetU} ${curr.y} L ${curr.x} ${curr.y}`;
     }
-  });
-
-  return wilayah;
+  }
+  return d;
 }
 
-// Render Jalur Rel Horizontal Panjang ke Samping + Wilayah Checkpoint Berbendera + Jalur Kelokan Submission + Mobil 🚗
+// Render Animasi Kereta Api Top-Down di atas Rel Tikungan Petak Huruf U (I s.d. XXXII) + Persentase Bar
 async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = null) {
   window._rowVIPAktif = row;
   const container = document.getElementById('roket-lanes-container');
@@ -227,49 +239,44 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
 
   const isManajemen = userProfile && userProfile.role === 'manajemen';
   const aktif = overrideAturan || dapatkanAturanCheckpoint(indexCheckpointAktif);
-  const wilayahList = bangunWilayahUtamaTerminal();
+  const idxAktif = aktif.no - 1;
+  const persen = Math.round((aktif.no / 32) * 100);
 
-  // Cari wilayah terminal terdekat dengan aturan aktif
-  let idxWilayahAktif = wilayahList.findIndex(w => w.noAturan === aktif.no);
-  if (idxWilayahAktif === -1) {
-    idxWilayahAktif = wilayahList.findIndex(w => w.updateStatus.toLowerCase() === aktif.update.toLowerCase());
-  }
-  if (idxWilayahAktif === -1) idxWilayahAktif = 0;
-
-  const kelokanItems = [
-    { idx: 0, label: 'Kelokan 1 • Latest', val: aktif.latest || '-', xPct: 20, yPct: 26 },
-    { idx: 1, label: 'Kelokan 2 • Hardcopy', val: aktif.hardcopy || '-', xPct: 50, yPct: 72 },
-    { idx: 2, label: 'Kelokan 3 • Tax', val: aktif.tax || '-', xPct: 80, yPct: 32 }
-  ];
-  const kelokanAktifObj = kelokanItems[indexKelokanAktif] || kelokanItems[0];
+  const titik32 = hitungKoordinat32PetakU();
+  const pathFullD = bangunPathRelPetakU(titik32);
+  const pathDilaluiD = bangunPathRelPetakU(titik32.slice(0, idxAktif + 1));
+  const titikKereta = titik32[idxAktif];
+  const rotasiKereta = titikKereta.arah === 1 ? 0 : 180;
 
   container.innerHTML = `
     <div class="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 space-y-2.5">
-      <!-- Bar Kontrol Atas -->
+      <!-- Bar Atas: Status Checkpoint Romawi + Tombol Mundur / Maju -->
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
-        <div class="text-[10.5px] text-zinc-300 flex flex-wrap items-center gap-1.5">
-          <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-300">
-            🚩 ${wilayahList[idxWilayahAktif]?.kodeTerminal || 'T-1'} (#${aktif.no}/32)
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          <span class="rounded bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
+            POSISI ${aktif.romawi} / XXXII (${persen}%)
           </span>
           <strong class="text-white">${aktif.update}</strong>
-          <span class="text-[9.5px] text-amber-300">• ${kelokanAktifObj.label}</span>
+          <span class="text-[10px] text-zinc-400">
+            [L: <span class="text-sky-300">${aktif.latest || '-'}</span> • H: <span class="text-amber-300">${aktif.hardcopy || '-'}</span> • T: <span class="text-purple-300">${aktif.tax || '-'}</span>]
+          </span>
         </div>
 
         ${isManajemen ? `
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" id="btn-cp-mundur"
-              class="rounded border border-amber-500/50 bg-amber-950/60 px-2 py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-900/70">
+              class="rounded border border-amber-500/50 bg-amber-950/60 px-2.5 py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-900/70">
               ⬅ Mundur
             </button>
             <button type="button" id="btn-cp-maju"
-              class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">
+              class="rounded bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">
               Maju ➡
             </button>
             <select id="sel-cp-langsung"
-              class="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] text-zinc-200 max-w-[230px]">
+              class="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] text-zinc-200 max-w-[220px]">
               ${ATURAN_32_PORTAL_VIP.map(a => `
                 <option value="${a.no - 1}" ${a.no === aktif.no ? 'selected' : ''}>
-                  #${a.no} — ${a.update}
+                  ${a.romawi} — ${a.update}
                 </option>
               `).join('')}
             </select>
@@ -277,109 +284,98 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
         ` : ''}
       </div>
 
-      <!-- WILAYAH AKTIF: JALUR BERKELOK SUBMISSION YANG DILALUI MOBIL 🚗 -->
-      <div class="relative rounded-xl border border-emerald-500/35 bg-gradient-to-r from-zinc-950 via-zinc-900/80 to-zinc-950 p-2.5">
-        <div class="flex items-center justify-between text-[9.5px] text-zinc-400 mb-1.5">
-          <span>🛣️ <strong class="text-emerald-300">Wilayah Jalur Kelokan: ${aktif.update}</strong></span>
-          <span>Klik kelokan submission untuk menggeser 🚗</span>
+      <!-- PERSENTASE BAR PERJALANAN KERETA (I -> XXXII) -->
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-[10px]">
+          <span class="font-semibold text-zinc-400">Jarak Tempuh Kereta: <strong class="text-emerald-300">Tikungan ${aktif.romawi}</strong> dari <strong class="text-white">XXXII</strong></span>
+          <span class="font-mono font-extrabold text-emerald-400">${persen}%</span>
         </div>
-
-        <div class="relative h-28 w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/90">
-          <!-- Kurva Jalur Berkelok SVG -->
-          <svg viewBox="0 0 1000 120" preserveAspectRatio="none" class="absolute inset-0 h-full w-full">
-            <path d="M 40 60 C 140 12, 240 12, 330 34 C 420 56, 450 96, 540 88 C 630 80, 710 18, 820 38 C 885 50, 930 60, 965 60"
-              fill="none" stroke="#27272a" stroke-width="10" stroke-linecap="round" />
-            <path d="M 40 60 C 140 12, 240 12, 330 34 C 420 56, 450 96, 540 88 C 630 80, 710 18, 820 38 C 885 50, 930 60, 965 60"
-              fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="8 6" stroke-linecap="round" />
-          </svg>
-
-          <!-- Titik Kelokan 1, 2, 3 (Latest, Hardcopy, Tax) -->
-          ${kelokanItems.map((k) => {
-            const isDipilih = indexKelokanAktif === k.idx;
-            return `
-              <button type="button"
-                style="left: ${k.xPct}%; top: ${k.yPct}%;"
-                ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${aktif.no - 1}, ${k.idx})"` : 'disabled'}
-                class="absolute -translate-x-1/2 -translate-y-1/2 z-10 rounded-lg border px-2 py-1 text-left transition-all duration-300 max-w-[185px] ${
-                  isDipilih
-                    ? 'border-emerald-400 bg-zinc-900 shadow-lg shadow-emerald-950/80 ring-1 ring-emerald-400'
-                    : 'border-zinc-700 bg-zinc-900/90 opacity-85 hover:opacity-100 hover:border-emerald-500/60'
-                } ${isManajemen ? 'cursor-pointer' : ''}">
-                <div class="text-[8.5px] font-bold uppercase tracking-wide ${isDipilih ? 'text-emerald-300' : 'text-zinc-400'}">
-                  ${k.label}
-                </div>
-                <div class="text-[9px] text-white truncate" title="${k.val}">${k.val}</div>
-              </button>
-            `;
-          }).join('')}
-
-          <!-- Mobil 🚗 Melaju Mengikuti Kelokan -->
-          <div
-            style="left: calc(${kelokanAktifObj.xPct}% + 26px); top: calc(${kelokanAktifObj.yPct}% - 14px);"
-            class="pointer-events-none z-20 -translate-x-1/2 -translate-y-1/2 text-lg transition-all duration-500 ease-out drop-shadow-[0_0_8px_rgba(52,211,153,0.8)]">
-            🚗
-          </div>
+        <div class="h-2.5 w-full overflow-hidden rounded-full bg-zinc-900 border border-zinc-800 p-0.5">
+          <div class="h-full rounded-full bg-gradient-to-r from-sky-500 via-emerald-400 to-amber-300 transition-all duration-500"
+            style="width: ${persen}%"></div>
         </div>
       </div>
 
-      <!-- REL PANJANG KE SAMPING: TERMINAL UPDATE STATUS UTAMA (HINGGA FINISH) -->
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-[9.5px] text-zinc-400">
-          <span>🚆 <strong class="text-sky-300">Jalur Rel Terminal Status Utama</strong> (geser ke kanan untuk melihat terminal lanjutan hingga finish)</span>
-          <span class="text-zinc-500">Total ${wilayahList.length} terminal</span>
-        </div>
+      <!-- PETA TOP-DOWN 1 LAYAR PENUH: REL PETAK HURUF U (I SAMPAI XXXII) + KERETA API -->
+      <div class="relative w-full rounded-xl border border-zinc-800 bg-[#090d12] p-1.5">
+        <svg viewBox="0 0 1000 336" class="w-full h-auto max-h-[290px] select-none">
+          <defs>
+            <pattern id="gridTopDown" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="1"/>
+            </pattern>
+            <filter id="glowKereta" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
 
-        <div class="relative overflow-x-auto pb-2">
-          <div class="relative flex items-center gap-3 min-w-max px-2 py-3">
-            <!-- Garis Rel Horizontal -->
-            <div class="pointer-events-none absolute left-4 right-4 top-1/2 -translate-y-1/2 h-1 bg-zinc-800"></div>
-            <div class="pointer-events-none absolute left-4 right-4 top-1/2 -translate-y-1/2 h-0.5 border-t border-dashed border-emerald-500/60"></div>
+          <!-- Latar Peta Top-Down -->
+          <rect x="0" y="0" width="1000" height="336" rx="10" fill="url(#gridTopDown)" />
 
-            ${wilayahList.map((w, idxW) => {
-              const isAktif = idxW === idxWilayahAktif;
-              const sudahLewat = idxW < idxWilayahAktif;
-              const isFinish = idxW === wilayahList.length - 1;
+          <!-- Bantalan Rel Kayu (Dashed Track Bed) -->
+          <path d="${pathFullD}" fill="none" stroke="#27272a" stroke-width="22" stroke-linejoin="round" stroke-linecap="round" />
+          <path d="${pathFullD}" fill="none" stroke="#52525b" stroke-width="16" stroke-dasharray="3 7" stroke-linejoin="round" />
+          <!-- Rel Baja Kiri & Kanan -->
+          <path d="${pathFullD}" fill="none" stroke="#3f3f46" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" />
+          <path d="${pathFullD}" fill="none" stroke="#090d12" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
 
-              return `
-                <div class="relative z-10 flex flex-col items-center w-40 shrink-0">
-                  <!-- Posisi Mobil 🚗 di atas Terminal Aktif -->
-                  <div class="h-5 flex items-center justify-center text-sm">
-                    ${isAktif ? `<span class="animate-bounce" title="Posisi saat ini">🚗</span>` : ''}
-                  </div>
+          <!-- Jalur Rel yang Sudah Dilalui Kereta (Menyala Hijau Zamrud) -->
+          <path d="${pathDilaluiD}" fill="none" stroke="#10b981" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.85" />
 
-                  <!-- Tiang & Bendera Checkpoint Terminal -->
-                  <button type="button"
-                    ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${w.idxAturan}, 0)"` : 'disabled'}
-                    class="w-full rounded-lg border px-2 py-1.5 text-left transition-all duration-300 ${
-                      isAktif
-                        ? 'border-emerald-400 bg-emerald-950/60 shadow-md shadow-emerald-950/70'
-                        : sudahLewat
-                          ? 'border-emerald-700/60 bg-zinc-900 hover:border-emerald-500'
-                          : 'border-zinc-800 bg-zinc-900/70 hover:border-zinc-600'
-                    } ${isManajemen ? 'cursor-pointer' : ''}">
-                    <div class="flex items-center justify-between text-[8.5px]">
-                      <span class="font-bold ${isAktif ? 'text-emerald-300' : 'text-zinc-400'}">
-                        ${isFinish ? '🏁' : '🚩'} ${w.kodeTerminal} (#${w.noAturan})
-                      </span>
-                      ${sudahLewat ? `<span class="text-emerald-400">✓</span>` : ''}
-                    </div>
-                    <div class="mt-0.5 text-[9.5px] font-bold text-white leading-tight line-clamp-2" title="${w.updateStatus}">
-                      ${w.updateStatus}
-                    </div>
-                  </button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
+          <!-- 32 Titik Tikungan / Checkpoint Angka Romawi I s.d. XXXII -->
+          ${titik32.map((pt) => {
+            const isAktif = pt.idx === idxAktif;
+            const sudahLewat = pt.idx < idxAktif;
+            const aturanPt = ATURAN_32_PORTAL_VIP[pt.idx];
+
+            return `
+              <g ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${pt.idx})" style="cursor:pointer;"` : ''}>
+                <title>${pt.romawi} — ${aturanPt.update} (L: ${aturanPt.latest} | H: ${aturanPt.hardcopy} | T: ${aturanPt.tax})</title>
+                <circle cx="${pt.x}" cy="${pt.y}" r="${isAktif ? 16 : 13}"
+                  fill="${isAktif ? '#064e3b' : sudahLewat ? '#052e16' : '#18181b'}"
+                  stroke="${isAktif ? '#34d399' : sudahLewat ? '#10b981' : '#52525b'}"
+                  stroke-width="${isAktif ? 2.5 : 1.5}" />
+                <text x="${pt.x}" y="${pt.y + 3.5}" text-anchor="middle"
+                  font-size="${pt.romawi.length >= 5 ? '7.5' : '8.5'}"
+                  font-weight="800"
+                  font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+                  fill="${isAktif ? '#6ee7b7' : sudahLewat ? '#34d399' : '#d4d4d8'}">
+                  ${pt.romawi}
+                </text>
+              </g>
+            `;
+          }).join('')}
+
+          <!-- KERETA API DILIHAT DARI ATAS (LOKOMOTIF + GERBONG) DI TITIK AKTIF -->
+          <g transform="translate(${titikKereta.x}, ${titikKereta.y - 22}) rotate(${rotasiKereta})" filter="url(#glowKereta)">
+            <!-- Gerbong Belakang -->
+            <rect x="-34" y="-6" width="14" height="12" rx="2.5" fill="#0284c7" stroke="#bae6fd" stroke-width="1.2" />
+            <line x1="-20" y1="0" x2="-16" y2="0" stroke="#fbbf24" stroke-width="2" />
+            <!-- Lokomotif Utama Top-Down -->
+            <rect x="-16" y="-7" width="24" height="14" rx="3.5" fill="#10b981" stroke="#ecfdf5" stroke-width="1.5" />
+            <!-- Kabin & Atap Lokomotif -->
+            <rect x="-10" y="-4" width="10" height="8" rx="1.5" fill="#064e3b" />
+            <!-- Lampu Sorot Depan Kereta -->
+            <polygon points="8,-4 18,-8 18,8 8,4" fill="#fde047" opacity="0.45" />
+            <circle cx="8" cy="-3.5" r="1.3" fill="#fef08a" />
+            <circle cx="8" cy="3.5" r="1.3" fill="#fef08a" />
+          </g>
+        </svg>
       </div>
     </div>
   `;
 
-  document.getElementById('btn-cp-mundur')?.addEventListener('click', () => langkahMundurRoket(row));
-  document.getElementById('btn-cp-maju')?.addEventListener('click', () => langkahMajuRoket(row));
+  document.getElementById('btn-cp-mundur')?.addEventListener('click', () => {
+    sinkronkanFormDenganCheckpoint(row, indexCheckpointAktif - 1);
+  });
+  document.getElementById('btn-cp-maju')?.addEventListener('click', () => {
+    sinkronkanFormDenganCheckpoint(row, indexCheckpointAktif + 1);
+  });
   document.getElementById('sel-cp-langsung')?.addEventListener('change', (ev) => {
-    sinkronkanFormDenganCheckpoint(row, Number(ev.target.value), 0);
+    sinkronkanFormDenganCheckpoint(row, Number(ev.target.value));
   });
 
   if (listLogEl) {
@@ -391,7 +387,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
       .order('created_at', { ascending: false });
 
     if (!logs || logs.length === 0) {
-      listLogEl.innerHTML = `<div class="text-[10px] text-zinc-500 italic">Belum ada riwayat perubahan tercatat. ${isManajemen ? 'Klik kelokan submission atau terminal rel untuk mengatur posisi mobil 🚗.' : ''}</div>`;
+      listLogEl.innerHTML = `<div class="text-[10px] text-zinc-500 italic">Belum ada riwayat perubahan tercatat. ${isManajemen ? 'Klik angka Romawi I–XXXII pada tikungan rel atau gunakan tombol Maju/Mundur.' : ''}</div>`;
     } else {
       listLogEl.innerHTML = logs.map(l => `
         <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1 text-[10px]">
@@ -409,7 +405,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
 
 function bukaPemilihRoketBPM() {
   if (!window._rowVIPAktif) return;
-  langkahMajuRoket(window._rowVIPAktif);
+  sinkronkanFormDenganCheckpoint(window._rowVIPAktif, indexCheckpointAktif + 1);
 }
 
 async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
@@ -462,7 +458,7 @@ async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
   }
 
   const pesanLengkap =
-    `🚗 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
+    `🚆 <b>UPDATE PROGRES VIP — UP3 MUARA BUNGO</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━\n` +
     `🧾 <b>No Submission:</b> <code>${rowBaru.submission_number}</code>\n` +
     `🏢 <b>Vendor:</b> ${rowBaru.vendor_name || '-'}\n` +
