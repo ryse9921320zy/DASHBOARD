@@ -1,10 +1,11 @@
 // ============================================================================
-// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, ARENA FLAPPY ROKET & NOTIFIKASI
+// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, JALUR BENDERA & MINI-STEP SUBMISSION
 // ============================================================================
 
 window.dataMasterApproval = [];
 let chartTimelineKontrakInstance = null;
 let indexCheckpointAktif = 0; // 0..31 (mengacu ke No. 1 s.d. No. 32 pada tabel BPM VIP)
+let indexSubStepSubmission = 0; // 0: Latest, 1: Hardcopy, 2: Tax (3 mini-jalur belok-belokan)
 
 // 32 Aturan Resmi Monitoring Proses Tagihan di Vendor Invoicing Portal (No. 1 s.d. No. 32)
 const ATURAN_32_PORTAL_VIP = [
@@ -14,32 +15,58 @@ const ATURAN_32_PORTAL_VIP = [
   { no: 4, update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 5, update: "Menunggu Pembayaran", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 6, update: "Menunggu Persetujuan Harcopy (User TL Keu)", latest: "Rekomendasi Pembayaran Sudah Disetujui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 7, update: "Menunggu Persetujuan MUP3", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 7, update: "Menunggu Persetujuan MUP3", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 8, update: "Menunggu Verifikasi PLN Pusat", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 9, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sudah Disubmit", hardcopy: "", tax: "" },
-  { no: 10, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sedang Didraf", hardcopy: "", tax: "" },
+  { no: 9, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sudah Disubmit", hardcopy: "-", tax: "-" },
+  { no: 10, update: "Pengajuan Tagihan Oleh Vendor", latest: "Dokumen Tagihan Sedang Didraf", hardcopy: "-", tax: "-" },
   { no: 11, update: "Persetujuan User Perlu Di periksa kembali", latest: "Persetujuan User Perlu Diperiksa Kembali", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 12, update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "", tax: "" },
-  { no: 13, update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 12, update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "-", tax: "-" },
+  { no: 13, update: "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)", latest: "Persetujuan User Sedang Didraf", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
   { no: 14, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Ditolak" },
   { no: 15, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Sedang Didraf", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 16, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "", tax: "Informasi Pajak Ditolak" },
+  { no: 16, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "-", tax: "Informasi Pajak Ditolak" },
   { no: 17, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 18, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 19, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Perlu Diperbaharui", hardcopy: "", tax: "" },
-  { no: 20, update: "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)", latest: "Persetujuan User Sudah Didraf", hardcopy: "", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 21, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Ditolak", hardcopy: "", tax: "" },
+  { no: 18, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperbaharui", hardcopy: "-", tax: "Informasi Pajak Sudah Diverifikasi" },
+  { no: 19, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Perlu Diperbaharui", hardcopy: "-", tax: "-" },
+  { no: 20, update: "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)", latest: "Persetujuan User Sudah Didraf", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 21, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Dokumen Tagihan Ditolak", hardcopy: "-", tax: "-" },
   { no: 22, update: "Tagihan Ditolak keuangan Pusat", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 23, update: "Tagihan Ditolak keuangan Unit", latest: "Tagihan Ditolak di Keuangan Pusat", hardcopy: "Hardcopy Tagihan Ditolak", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 24, update: "Persetujuan Asman KU", latest: "Persetujuan User Sudah Disetujui", hardcopy: "Hardcopy Tagihan Sudah Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 25, update: "Menunggu Approval UID", latest: "Rekomendasi Pembayaran Sudah Didraf", hardcopy: "Hardcopy Tagihan Belum Diterima di Loket", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 26, update: "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)", latest: "Persetujuan User Perlu Diperiksa Kembali", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
   { no: 27, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 28, update: "Dokumen Tagihan Dibatalkan", latest: "Dokumen Tagihan Dibatalkan", hardcopy: "", tax: "" },
+  { no: 28, update: "Dokumen Tagihan Dibatalkan", latest: "Dokumen Tagihan Dibatalkan", hardcopy: "-", tax: "-" },
   { no: 29, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "Hardcopy Tagihan Sudah Diverifikasi", tax: "Informasi Pajak Sudah Diverifikasi" },
-  { no: 30, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "", tax: "" },
-  { no: 31, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "", tax: "Informasi Pajak Belum Diverifikasi" },
-  { no: 32, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "", tax: "Informasi Pajak Sedang Diverifikasi" }
+  { no: 30, update: "Terbayar", latest: "Pembayaran Lunas", hardcopy: "-", tax: "-" },
+  { no: 31, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Belum Diverifikasi" },
+  { no: 32, update: "Verifikasi TAX Admin (KU)", latest: "Persetujuan User Sudah Diverifikasi", hardcopy: "-", tax: "Informasi Pajak Sedang Diverifikasi" }
+];
+
+// 21 Level Utama Grafik Roket di bawah (indeks 0 = paling bawah, indeks 20 = puncak/tujuan akhir)
+// Verifikasi TAX Admin (KU) dibuat 2 level terpisah dan diletakkan sebagai tujuan akhir di puncak (level 19 & 20)
+const LEVEL_21_GRAFIK_ROKET = [
+  "Dokumen Tagihan Dibatalkan",
+  "Pengajuan Tagihan Oleh Vendor",
+  "Hardcopy Belum diterima di KU",
+  "Tagihan Ditolak keuangan Unit",
+  "Tagihan Ditolak keuangan Pusat",
+  "Persetujuan User Sedang di Draft (User TL - Berkas tagihan baru)",
+  "Persetujuan User Sedang di Draft (User TL - Pembaharuan berkas yang di tolak)",
+  "Persetujuan User Perlu Di periksa kembali",
+  "Persetujuan User Sudah Didraf (Menunggu Approve Asman Terkait)",
+  "Menunggu Persetujuan MUP3",
+  "Menunggu Persetujuan Harcopy (User TL Keu)",
+  "Persetujuan Asman KU",
+  "Menunggu Verifikasi PLN Pusat",
+  "Menunggu Approval UID",
+  "Menunggu Pembayaran",
+  "Terbayar",
+  "Selesai / Terbayar",
+  "Verifikasi Lanjutan",
+  "Antrean Finalisasi",
+  "Verifikasi TAX Admin (KU) - Tahap 1",
+  "Verifikasi TAX Admin (KU) - Tahap 2 (Finish)"
 ];
 
 const URUTAN_UPDATE_STATUS_BPM = ATURAN_32_PORTAL_VIP.map(a => a.update);
@@ -53,8 +80,8 @@ function cariIndexCheckpointTerdekat(rowData) {
 
   const exactIdx = ATURAN_32_PORTAL_VIP.findIndex(a =>
     a.latest.toLowerCase() === lat &&
-    a.hardcopy.toLowerCase() === hc &&
-    a.tax.toLowerCase() === tax
+    (a.hardcopy || '-').toLowerCase() === (hc || '-') &&
+    (a.tax || '-').toLowerCase() === (tax || '-')
   );
   if (exactIdx !== -1) return exactIdx;
 
@@ -85,6 +112,34 @@ function dapatkanPasanganKolomBPM(targetUpdateStatus) {
     hardcopy: item.hardcopy,
     tax: item.tax
   };
+}
+
+function petaKeLevel21Grafik(aturanObj) {
+  const updLow = (aturanObj.update || '').trim().toLowerCase();
+  if (aturanObj.no === 31) return 19; // Verifikasi TAX Admin (KU) - Tahap 1
+  if (aturanObj.no === 32) return 20; // Verifikasi TAX Admin (KU) - Tahap 2 (Finish)
+  if (updLow.includes('verifikasi tax admin (ku)')) {
+    return (aturanObj.tax || '').toLowerCase().includes('sedang') ? 20 : 19;
+  }
+
+  const idxMatch = LEVEL_21_GRAFIK_ROKET.findIndex(l => l.toLowerCase() === updLow);
+  if (idxMatch !== -1 && idxMatch < 19) return idxMatch;
+
+  if (updLow.includes('pembayaran')) return 14;
+  if (updLow.includes('uid')) return 13;
+  if (updLow.includes('pusat')) return 12;
+  if (updLow.includes('asman ku')) return 11;
+  if (updLow.includes('harcopy')) return 10;
+  if (updLow.includes('mup3')) return 9;
+  if (updLow.includes('didraf')) return 8;
+  if (updLow.includes('periksa')) return 7;
+  if (updLow.includes('pembaharuan')) return 6;
+  if (updLow.includes('draft')) return 5;
+  if (updLow.includes('keuangan pusat')) return 4;
+  if (updLow.includes('keuangan unit')) return 3;
+  if (updLow.includes('hardcopy belum')) return 2;
+  if (updLow.includes('vendor')) return 1;
+  return 0;
 }
 
 function cekTahapAksiVendor(updateStatus) {
@@ -156,18 +211,20 @@ function cariNamaStatusApproval(updateStatus, requestor) {
 
 function buatIkonRoketCanvas() {
   const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
+  c.width = 28;
+  c.height = 28;
   const ctx = c.getContext('2d');
-  ctx.font = '24px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.font = '20px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🚀', 16, 17);
+  ctx.fillText('🚀', 14, 15);
   return c;
 }
 
-function sinkronkanFormDenganCheckpoint(rowAsli, idxBaru) {
-  indexCheckpointAktif = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 1, idxBaru));
+// Sinkronkan checkpoint bendera & sub-step submission ke form di bawah
+function sinkronkanFormDenganCheckpoint(rowAsli, idxCPBaru, subStepBaru = 0) {
+  indexCheckpointAktif = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 1, idxCPBaru));
+  indexSubStepSubmission = Math.max(0, Math.min(2, subStepBaru));
   const aturan = dapatkanAturanCheckpoint(indexCheckpointAktif);
 
   const elLatest = document.getElementById('ed-vip-latest');
@@ -177,9 +234,9 @@ function sinkronkanFormDenganCheckpoint(rowAsli, idxBaru) {
   const elApproval = document.getElementById('ed-vip-approval');
   const reqVal = (document.getElementById('ed-vip-requestor')?.value || rowAsli.requestor || '').trim();
 
-  if (elLatest) elLatest.value = aturan.latest;
-  if (elHardcopy) elHardcopy.value = aturan.hardcopy;
-  if (elTax) elTax.value = aturan.tax;
+  if (elLatest) elLatest.value = aturan.latest || '-';
+  if (elHardcopy) elHardcopy.value = aturan.hardcopy || '-';
+  if (elTax) elTax.value = aturan.tax || '-';
   if (elBerkas) elBerkas.value = aturan.update.toLowerCase() === 'terbayar' ? 'Selesai / Terbayar' : aturan.update;
   if (elApproval) elApproval.value = cariNamaStatusApproval(aturan.update, reqVal);
 
@@ -189,7 +246,25 @@ function sinkronkanFormDenganCheckpoint(rowAsli, idxBaru) {
   renderGrafikTimelineKontrak(rowAsli.submission_number, rowAsli, aturan);
 }
 
-// Arena Jalur Pipa & Persimpangan Checkpoint ala Flappy Bird (No. 1 -> No. 32)
+// Melangkah maju melewati 3 mini-jalur submission di checkpoint saat ini, lalu ke bendera berikutnya
+function langkahMajuRoket(rowAsli) {
+  if (indexSubStepSubmission < 2) {
+    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexSubStepSubmission + 1);
+  } else if (indexCheckpointAktif < ATURAN_32_PORTAL_VIP.length - 1) {
+    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif + 1, 0);
+  }
+}
+
+// Kembali mundur jika salah pilih mini-jalur atau bendera checkpoint
+function langkahMundurRoket(rowAsli) {
+  if (indexSubStepSubmission > 0) {
+    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif, indexSubStepSubmission - 1);
+  } else if (indexCheckpointAktif > 0) {
+    sinkronkanFormDenganCheckpoint(rowAsli, indexCheckpointAktif - 1, 2);
+  }
+}
+
+// Render Jalur Checkpoint Berbendera (🚩) + 3 Mini-Jalur Belok-Belokan Submission
 function renderJalurCheckpointFlappy(row, aturanAktif = null) {
   const container = document.getElementById('roket-lanes-container');
   if (!container) return;
@@ -198,50 +273,44 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
   const aktif = aturanAktif || dapatkanAturanCheckpoint(indexCheckpointAktif);
   const idxAktif = aktif.no - 1;
 
-  // Tampilkan 6 kolom checkpoint bergulir sepanjang jalur 1..32
-  const startIdx = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 6, idxAktif - 1));
-  const kolomPipa = ATURAN_32_PORTAL_VIP.slice(startIdx, startIdx + 6);
-  const akhir32 = ATURAN_32_PORTAL_VIP[ATURAN_32_PORTAL_VIP.length - 1];
+  // Tampilkan 4 wilayah checkpoint berbendera agar tiap wilayah punya ruang untuk 3 mini-jalur belok-belokan
+  const startIdx = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 4, idxAktif));
+  const wilayahList = ATURAN_32_PORTAL_VIP.slice(startIdx, startIdx + 4);
+  const finish32 = ATURAN_32_PORTAL_VIP[31];
 
-  // Tinggi celah (gap) bervariasi tiap nomor checkpoint agar terasa seperti jalur/persimpangan Flappy Bird
-  const posisiGapPersen = (no) => {
-    const pola = [38, 52, 32, 48, 58, 35, 46, 55];
-    return pola[(no - 1) % pola.length];
-  };
+  const miniSteps = [
+    { key: 0, label: '1. Latest', val: aktif.latest || '-', warna: 'border-sky-400 text-sky-300 bg-sky-950/50', yTop: '24%' },
+    { key: 1, label: '2. Hardcopy', val: aktif.hardcopy || '-', warna: 'border-amber-400 text-amber-300 bg-amber-950/50', yTop: '52%' },
+    { key: 2, label: '3. Tax', val: aktif.tax || '-', warna: 'border-purple-400 text-purple-300 bg-purple-950/50', yTop: '80%' }
+  ];
 
   container.innerHTML = `
-    <div class="rounded-2xl border border-sky-500/40 bg-zinc-950 p-3 space-y-3">
-      <!-- Bar Atas: Info Checkpoint Aktif + Tombol Mundur / Maju / Pilih No 1..32 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="rounded-md bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
-              CP #${aktif.no} / 32
-            </span>
-            <span class="text-xs font-extrabold text-white truncate">${aktif.update}</span>
-          </div>
-          <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px]">
-            <span class="text-sky-300"><strong>Latest:</strong> ${aktif.latest || '-'}</span>
-            <span class="text-amber-300"><strong>Hardcopy:</strong> ${aktif.hardcopy || '-'}</span>
-            <span class="text-purple-300"><strong>Tax:</strong> ${aktif.tax || '-'}</span>
-          </div>
+    <div class="rounded-xl border border-zinc-800 bg-zinc-950/90 p-2.5 space-y-2.5">
+      <!-- Header Kontrol Wilayah & Mini-Jalur -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-2">
+        <div class="text-[11px] text-zinc-300">
+          <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+            🚩 CP #${aktif.no}/32
+          </span>
+          <strong class="ml-1.5 text-white">${aktif.update}</strong>
+          <span class="ml-1.5 text-[10px] text-zinc-400">• Jalur: <span class="text-emerald-300 font-semibold">${miniSteps[indexSubStepSubmission].label}</span></span>
         </div>
 
         ${isManajemen ? `
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" id="btn-cp-mundur"
-              class="rounded-lg border border-amber-500/50 bg-amber-950/60 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-900/70">
+              class="rounded border border-amber-500/50 bg-amber-950/60 px-2 py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-900/70">
               ⬅ Mundur
             </button>
             <button type="button" id="btn-cp-maju"
-              class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500">
+              class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">
               Maju ➡
             </button>
-            <select id="sel-cp-langsung" title="Pilih langsung nomor aturan #1-#32"
-              class="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] text-white">
+            <select id="sel-cp-langsung"
+              class="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] text-zinc-200 max-w-[230px]">
               ${ATURAN_32_PORTAL_VIP.map(a => `
                 <option value="${a.no - 1}" ${a.no === aktif.no ? 'selected' : ''}>
-                  #${a.no} — ${a.update.slice(0, 28)} (${(a.latest || '-').slice(0, 18)})
+                  #${a.no} — ${a.update}
                 </option>
               `).join('')}
             </select>
@@ -249,90 +318,91 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
         ` : ''}
       </div>
 
-      <!-- ARENA JALUR FLAPPY BIRD (PIPA ATAS & BAWAH + PERSIMPANGAN SUBMISSION + ROKET 🚀) -->
-      <div class="relative h-64 w-full overflow-x-auto rounded-xl border-2 border-sky-400/30 bg-gradient-to-b from-sky-900/80 via-sky-950/90 to-emerald-950/90 select-none">
-        <div class="relative h-full min-w-[660px] grid grid-cols-6">
-          <!-- Garis Jalur Submission Horizontal di Latar Belakang -->
-          <div class="pointer-events-none absolute inset-x-0 top-[22%] border-t border-dashed border-sky-400/25 flex items-center px-2">
-            <span class="rounded bg-sky-950/90 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">JALUR LATEST</span>
-          </div>
-          <div class="pointer-events-none absolute inset-x-0 top-[50%] border-t border-dashed border-amber-400/25 flex items-center px-2">
-            <span class="rounded bg-amber-950/90 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">JALUR HARDCOPY</span>
-          </div>
-          <div class="pointer-events-none absolute inset-x-0 top-[78%] border-t border-dashed border-purple-400/25 flex items-center px-2">
-            <span class="rounded bg-purple-950/90 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">JALUR TAX</span>
-          </div>
+      <!-- WILAYAH CHECKPOINT BENDERA & 3 MINI-JALUR BELOK-BELOKAN -->
+      <div class="overflow-x-auto pb-1">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 min-w-[760px]">
+          ${wilayahList.map((cp) => {
+            const isWilayahRoket = cp.no === aktif.no;
+            const sudahLewat = cp.no < aktif.no;
 
-          ${kolomPipa.map((cp) => {
-            const isAktif = cp.no === aktif.no;
-            const gapTop = posisiGapPersen(cp.no); // posisi celah pipa (%)
-            const gapHeight = 24; // tinggi celah persimpangan (%)
-            const atasHeight = Math.max(8, gapTop - gapHeight / 2);
-            const bawahTop = Math.min(92, gapTop + gapHeight / 2);
+            const stepsWilayah = [
+              { idx: 0, tag: 'Latest', text: cp.latest || '-', topPx: 26 },
+              { idx: 1, tag: 'Hardcopy', text: cp.hardcopy || '-', topPx: 66 },
+              { idx: 2, tag: 'Tax', text: cp.tax || '-', topPx: 106 }
+            ];
 
             return `
-              <div
-                ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1})"` : ''}
-                class="group relative h-full border-x border-white/5 flex flex-col items-center justify-between ${isManajemen ? 'cursor-pointer' : ''}"
-              >
-                <!-- Pipa Atas Ala Flappy Bird -->
-                <div
-                  style="height: ${atasHeight}%"
-                  class="w-11 rounded-b-md border-x-2 border-b-2 ${isAktif ? 'border-emerald-300 bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-700 shadow-[0_0_15px_rgba(52,211,153,0.5)]' : 'border-emerald-700/70 bg-gradient-to-r from-emerald-800/80 via-emerald-600/80 to-emerald-900/80 group-hover:border-emerald-400'} transition-all duration-500 flex items-end justify-center pb-1"
-                >
-                  <span class="rounded bg-black/60 px-1 text-[9px] font-extrabold text-white">#${cp.no}</span>
-                </div>
-
-                <!-- Label Persimpangan di Celah Pipa -->
-                <div
-                  style="top: ${gapTop}%"
-                  class="pointer-events-none z-10 -translate-y-1/2 w-[92%] rounded-md px-1.5 py-1 text-center transition-all duration-500 ${
-                    isAktif
-                      ? 'bg-zinc-950/95 border border-emerald-400 shadow-md'
-                      : 'bg-zinc-950/75 border border-zinc-700/70 opacity-80 group-hover:opacity-100'
-                  }"
-                >
-                  <div class="text-[9.5px] font-extrabold leading-tight ${isAktif ? 'text-emerald-300' : 'text-zinc-200'} line-clamp-2">
-                    ${cp.update}
+              <div class="relative rounded-xl border ${
+                isWilayahRoket
+                  ? 'border-emerald-400/80 bg-gradient-to-b from-sky-950/60 via-zinc-900 to-emerald-950/50 shadow-md shadow-emerald-950/50'
+                  : sudahLewat
+                    ? 'border-emerald-800/60 bg-zinc-900/60'
+                    : 'border-zinc-800 bg-zinc-900/40'
+              } p-2 flex flex-col justify-between min-h-[168px]">
+                <!-- Bendera Checkpoint Update Status Utama -->
+                <button type="button"
+                  ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1}, 0)"` : 'disabled'}
+                  class="flex items-start justify-between gap-1 text-left border-b border-zinc-800/80 pb-1.5 mb-1.5 ${isManajemen ? 'hover:opacity-90 cursor-pointer' : ''}">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1">
+                      <span class="text-xs">${cp.no === 32 ? '🏁' : '🚩'}</span>
+                      <span class="text-[9.5px] font-extrabold text-emerald-300">#${cp.no}</span>
+                    </div>
+                    <div class="text-[10px] font-bold text-white leading-tight line-clamp-2 mt-0.5">
+                      ${cp.update}
+                    </div>
                   </div>
-                  <div class="mt-0.5 text-[8px] text-sky-300 truncate">${cp.latest || '-'}</div>
-                  <div class="text-[8px] text-amber-300 truncate">${cp.hardcopy || '-'}</div>
-                  <div class="text-[8px] text-purple-300 truncate">${cp.tax || '-'}</div>
+                </button>
+
+                <!-- 3 Mini-Jalur Belok-Belokan (Latest -> Hardcopy -> Tax) di dalam Wilayah -->
+                <div class="relative space-y-1.5 my-auto">
+                  ${stepsWilayah.map((st) => {
+                    const aktifStep = isWilayahRoket && indexSubStepSubmission === st.idx;
+                    const lewatStep = sudahLewat || (isWilayahRoket && indexSubStepSubmission > st.idx);
+
+                    return `
+                      <button type="button"
+                        ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1}, ${st.idx})"` : 'disabled'}
+                        class="w-full rounded-lg border px-2 py-1 text-left transition-all duration-300 flex items-center justify-between gap-1.5 ${
+                          aktifStep
+                            ? 'border-emerald-400 bg-emerald-950/70 ring-1 ring-emerald-400/50'
+                            : lewatStep
+                              ? 'border-zinc-700/80 bg-zinc-900/90 hover:border-emerald-500/60'
+                              : 'border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-600'
+                        } ${isManajemen ? 'cursor-pointer' : ''}">
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-1">
+                            <span class="inline-block h-1.5 w-1.5 rounded-full ${
+                              st.idx === 0 ? 'bg-sky-400' : st.idx === 1 ? 'bg-amber-400' : 'bg-purple-400'
+                            }"></span>
+                            <span class="text-[8.5px] font-bold uppercase tracking-wide text-zinc-400">${st.tag}</span>
+                            ${lewatStep && !aktifStep ? `<span class="text-[8px] text-emerald-400">✓</span>` : ''}
+                          </div>
+                          <div class="text-[9.5px] font-semibold text-zinc-200 truncate" title="${st.text}">
+                            ${st.text}
+                          </div>
+                        </div>
+                        ${aktifStep ? `<span class="text-base leading-none shrink-0 animate-pulse">🚀</span>` : `<span class="text-[9px] text-zinc-600 shrink-0">↳</span>`}
+                      </button>
+                    `;
+                  }).join('')}
                 </div>
-
-                <!-- Pipa Bawah Ala Flappy Bird -->
-                <div
-                  style="height: ${Math.max(8, 100 - bawahTop)}%"
-                  class="w-11 rounded-t-md border-x-2 border-t-2 ${isAktif ? 'border-emerald-300 bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-700 shadow-[0_0_15px_rgba(52,211,153,0.5)]' : 'border-emerald-700/70 bg-gradient-to-r from-emerald-800/80 via-emerald-600/80 to-emerald-900/80 group-hover:border-emerald-400'} transition-all duration-500"
-                ></div>
-
-                <!-- Roket 🚀 Meluncur Mulus di Checkpoint Aktif -->
-                ${isAktif ? `
-                  <div
-                    style="top: ${gapTop}%"
-                    class="pointer-events-none z-20 -translate-y-1/2 text-2xl drop-shadow-[0_0_12px_rgba(251,191,36,0.95)] transition-all duration-500 ease-out animate-bounce"
-                  >
-                    🚀
-                  </div>
-                ` : ''}
               </div>
             `;
           }).join('')}
         </div>
       </div>
 
-      <!-- Ujung Jalur (#32) -->
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10.5px]">
-        <div class="text-zinc-300">
-          <span class="font-extrabold text-emerald-400">🏁 Ujung Jalur (#32):</span>
-          <strong class="text-white">${akhir32.update}</strong> —
-          <span class="text-sky-300">Latest: ${akhir32.latest}</span> |
-          <span class="text-amber-300">Hardcopy: ${akhir32.hardcopy || '-'}</span> |
-          <span class="text-purple-300">Tax: ${akhir32.tax}</span>
+      <!-- Baris Ujung Finish #32 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-[10px]">
+        <div class="text-zinc-300 truncate">
+          <span class="font-bold text-emerald-400">🏁 Finish #32:</span>
+          <strong class="text-white">${finish32.update}</strong>
+          <span class="text-zinc-400">(${finish32.latest} • ${finish32.hardcopy} • ${finish32.tax})</span>
         </div>
         ${isManajemen ? `
-          <button type="button" onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, 31)"
-            class="rounded bg-zinc-800 border border-zinc-700 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-zinc-700">
+          <button type="button" onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, 31, 2)"
+            class="rounded bg-zinc-800 border border-zinc-700 px-2 py-0.5 text-[9.5px] font-bold text-emerald-300 hover:bg-zinc-700 shrink-0">
             Ke #32
           </button>
         ` : ''}
@@ -340,17 +410,14 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
     </div>
   `;
 
-  document.getElementById('btn-cp-mundur')?.addEventListener('click', () => {
-    sinkronkanFormDenganCheckpoint(row, indexCheckpointAktif - 1);
-  });
-  document.getElementById('btn-cp-maju')?.addEventListener('click', () => {
-    sinkronkanFormDenganCheckpoint(row, indexCheckpointAktif + 1);
-  });
+  document.getElementById('btn-cp-mundur')?.addEventListener('click', () => langkahMundurRoket(row));
+  document.getElementById('btn-cp-maju')?.addEventListener('click', () => langkahMajuRoket(row));
   document.getElementById('sel-cp-langsung')?.addEventListener('change', (ev) => {
-    sinkronkanFormDenganCheckpoint(row, Number(ev.target.value));
+    sinkronkanFormDenganCheckpoint(row, Number(ev.target.value), 0);
   });
 }
 
+// Render Grafik 21 Level Utama (Verifikasi TAX Admin KU dibuat 2 level & menjadi tujuan akhir di atas)
 async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = null) {
   window._rowVIPAktif = row;
   const aktif = overrideAturan || dapatkanAturanCheckpoint(indexCheckpointAktif);
@@ -370,15 +437,15 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
     .order('created_at', { ascending: true });
 
   const titikWaktu = [];
-  const titikNoAturan = [];
+  const titikLevel21 = [];
   const titikTooltip = [];
 
   const tglAwal = row.submission_date
-    ? new Date(row.submission_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+    ? new Date(row.submission_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
     : 'Awal';
   titikWaktu.push(tglAwal);
-  titikNoAturan.push(9);
-  titikTooltip.push('No. 9 — Pengajuan Tagihan Oleh Vendor (Awal Masuk)');
+  titikLevel21.push(1);
+  titikTooltip.push('Pengajuan Tagihan Oleh Vendor (Awal Masuk)');
 
   (logs || []).forEach(l => {
     const fLow = (l.field_diubah || '').toLowerCase();
@@ -390,24 +457,21 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
     });
     const idxLog = cariIndexCheckpointTerdekat({ ...row, [l.field_diubah]: l.nilai_baru });
     const atLog = dapatkanAturanCheckpoint(idxLog);
+    const lvlLog = petaKeLevel21Grafik(atLog);
     titikWaktu.push(wkt);
-    titikNoAturan.push(atLog.no);
-    titikTooltip.push(`#${atLog.no} ${atLog.update} (L: ${atLog.latest} | H: ${atLog.hardcopy || '-'} | T: ${atLog.tax})`);
+    titikLevel21.push(lvlLog);
+    titikTooltip.push(`#${atLog.no} ${atLog.update} (L: ${atLog.latest} | H: ${atLog.hardcopy} | T: ${atLog.tax})`);
   });
 
-  const wktKini = overrideAturan
-    ? `CP #${aktif.no} 🚀`
-    : (row.updated_at
-        ? new Date(row.updated_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-        : 'Terkini');
-
+  const levelKini = petaKeLevel21Grafik(aktif);
+  const wktKini = `#${aktif.no} (${['Latest', 'Hardcopy', 'Tax'][indexSubStepSubmission]}) 🚀`;
   titikWaktu.push(wktKini);
-  titikNoAturan.push(aktif.no);
-  titikTooltip.push(`🚀 #${aktif.no} ${aktif.update} — Latest: ${aktif.latest} | Hardcopy: ${aktif.hardcopy || '-'} | Tax: ${aktif.tax}`);
+  titikLevel21.push(levelKini);
+  titikTooltip.push(`🚀 #${aktif.no} ${aktif.update} — Latest: ${aktif.latest} | Hardcopy: ${aktif.hardcopy} | Tax: ${aktif.tax}`);
 
   const ikonRoket = buatIkonRoketCanvas();
-  const pointStyles = titikNoAturan.map((_, i) => (i === titikNoAturan.length - 1 ? ikonRoket : 'circle'));
-  const pointRadii = titikNoAturan.map((_, i) => (i === titikNoAturan.length - 1 ? 15 : 4));
+  const pointStyles = titikLevel21.map((_, i) => (i === titikLevel21.length - 1 ? ikonRoket : 'circle'));
+  const pointRadii = titikLevel21.map((_, i) => (i === titikLevel21.length - 1 ? 13 : 3.5));
 
   if (chartTimelineKontrakInstance) chartTimelineKontrakInstance.destroy();
   chartTimelineKontrakInstance = new Chart(canvas.getContext('2d'), {
@@ -415,14 +479,14 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
     data: {
       labels: titikWaktu,
       datasets: [{
-        label: 'No. Aturan Portal VIP (1-32)',
-        data: titikNoAturan,
+        label: 'Progres 21 Level VIP',
+        data: titikLevel21,
         borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.16)',
-        borderWidth: 2.5,
+        backgroundColor: 'rgba(16, 185, 129, 0.14)',
+        borderWidth: 2,
         pointStyle: pointStyles,
         pointRadius: pointRadii,
-        pointHoverRadius: titikNoAturan.map((_, i) => (i === titikNoAturan.length - 1 ? 18 : 6)),
+        pointHoverRadius: titikLevel21.map((_, i) => (i === titikLevel21.length - 1 ? 16 : 5)),
         pointBackgroundColor: '#38bdf8',
         pointBorderColor: '#ffffff',
         fill: true,
@@ -434,34 +498,37 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
       maintainAspectRatio: false,
       onClick: (evt, elements) => {
         if (!isManajemen) return;
-        if (elements.length > 0 && elements[0].index === titikNoAturan.length - 1) {
-          sinkronkanFormDenganCheckpoint(row, indexCheckpointAktif + 1);
+        if (elements.length > 0 && elements[0].index === titikLevel21.length - 1) {
+          langkahMajuRoket(row);
         }
       },
       plugins: {
         legend: { display: false },
         tooltip: {
+          titleFont: { size: 10 },
+          bodyFont: { size: 10 },
           callbacks: {
-            label: (ctx) => titikTooltip[ctx.dataIndex] || `#${ctx.parsed.y}`
+            label: (ctx) => titikTooltip[ctx.dataIndex] || LEVEL_21_GRAFIK_ROKET[ctx.parsed.y]
           }
         }
       },
       scales: {
         x: {
-          grid: { color: 'rgba(39, 39, 42, 0.6)' },
-          ticks: { color: '#a1a1aa', font: { size: 9.5 } }
+          grid: { color: 'rgba(39, 39, 42, 0.5)' },
+          ticks: { color: '#a1a1aa', font: { size: 9 } }
         },
         y: {
-          min: 1,
-          max: 32,
-          grid: { color: 'rgba(39, 39, 42, 0.7)' },
+          min: 0,
+          max: 20,
+          grid: { color: 'rgba(39, 39, 42, 0.55)' },
           ticks: {
-            stepSize: 4,
+            stepSize: 1,
+            autoSkip: false,
             color: '#d4d4d8',
-            font: { size: 9.5 },
+            font: { size: 8.5 },
             callback: (val) => {
-              const item = ATURAN_32_PORTAL_VIP.find(a => a.no === Number(val));
-              return item ? `#${item.no} ${item.update.slice(0, 26)}` : `#${val}`;
+              const lbl = LEVEL_21_GRAFIK_ROKET[Number(val)] || '';
+              return lbl.length > 34 ? lbl.slice(0, 32) + '..' : lbl;
             }
           }
         }
@@ -471,16 +538,16 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
 
   if (listLogEl) {
     if (!logs || logs.length === 0) {
-      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perpindahan status tercatat. ${isManajemen ? 'Gunakan tombol Maju/Mundur atau klik jalur pipa #1..#32.' : ''}</div>`;
+      listLogEl.innerHTML = `<div class="text-[10px] text-zinc-500 italic">Belum ada riwayat perubahan tercatat. ${isManajemen ? 'Klik jalur bendera/mini-step atau Maju/Mundur.' : ''}</div>`;
     } else {
       listLogEl.innerHTML = logs.slice().reverse().map(l => `
-        <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1.5 text-[11px]">
-          <div>
+        <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1 text-[10px]">
+          <div class="truncate">
             <span class="font-semibold text-amber-300">${l.field_diubah}:</span>
             <span class="text-zinc-300">${l.nilai_baru || '-'}</span>
-            <span class="text-[10px] text-zinc-500">oleh ${l.diubah_oleh} (${l.role_pengubah})</span>
+            <span class="text-zinc-500">oleh ${l.diubah_oleh}</span>
           </div>
-          <span class="font-mono text-[10px] text-zinc-400 shrink-0">${new Date(l.created_at).toLocaleString('id-ID')}</span>
+          <span class="font-mono text-[9.5px] text-zinc-400 shrink-0">${new Date(l.created_at).toLocaleString('id-ID')}</span>
         </div>
       `).join('');
     }
@@ -489,7 +556,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
 
 function bukaPemilihRoketBPM() {
   if (!window._rowVIPAktif) return;
-  sinkronkanFormDenganCheckpoint(window._rowVIPAktif, indexCheckpointAktif + 1);
+  langkahMajuRoket(window._rowVIPAktif);
 }
 
 async function kirimNotifUpdateVIPCerdas(rowLama, rowBaru, perubahanList) {
