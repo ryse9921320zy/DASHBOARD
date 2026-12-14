@@ -5,7 +5,7 @@
 window.dataMasterApproval = [];
 let chartTimelineKontrakInstance = null;
 
-// Urutan resmi 15 tahapan unik Update Status dari Tabel 32 Aturan BPM VIP
+// Urutan resmi tahapan unik Update Status dari Tabel 32 Aturan BPM VIP
 const URUTAN_UPDATE_STATUS_BPM = [
   "Dokumen Tagihan Dibatalkan",
   "Tagihan Ditolak keuangan Unit",
@@ -26,10 +26,33 @@ const URUTAN_UPDATE_STATUS_BPM = [
   "Terbayar"
 ];
 
+// Bobot progres mulus (0% - 100%) per tahap agar roket tidak terasa kaku
+const PROGRES_PERSEN_BPM = {
+  "dokumen tagihan dibatalkan": 0,
+  "tagihan ditolak keuangan unit": 12,
+  "tagihan ditolak keuangan pusat": 18,
+  "pengajuan tagihan oleh vendor": 22,
+  "persetujuan user sedang di draft (user tl - berkas tagihan baru)": 30,
+  "persetujuan user sedang di draft (user tl - pembaharuan berkas yang di tolak)": 28,
+  "persetujuan user perlu di periksa kembali": 34,
+  "persetujuan user sudah didraf (menunggu approve asman terkait)": 44,
+  "verifikasi tax admin (ku)": 54,
+  "menunggu persetujuan mup3": 63,
+  "hardcopy belum diterima di ku": 68,
+  "menunggu persetujuan harcopy (user tl keu)": 74,
+  "persetujuan asman ku": 80,
+  "menunggu verifikasi pln pusat": 87,
+  "menunggu approval uid": 92,
+  "menunggu pembayaran": 96,
+  "terbayar": 100
+};
+
 // Pemetaan otomatis 1 Update Status -> pasangan Latest, Hardcopy, dan Tax sesuai tabel
 function dapatkanPasanganKolomBPM(targetUpdateStatus) {
   const targetLow = (targetUpdateStatus || '').trim().toLowerCase();
-  const barisCocok = MATRIX_BPM_VIP.find(m => m.update.trim().toLowerCase() === targetLow);
+  const barisCocok = (typeof MATRIX_BPM_VIP !== 'undefined' ? MATRIX_BPM_VIP : []).find(
+    m => m.update.trim().toLowerCase() === targetLow
+  );
   if (barisCocok) {
     return {
       updateStatus: barisCocok.update,
@@ -53,6 +76,104 @@ function indeksTahapBPM(updateStatusText) {
   if (low.includes('ditolak keuangan pusat')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Tagihan Ditolak keuangan Pusat');
   if (low.includes('ditolak keuangan unit')) return URUTAN_UPDATE_STATUS_BPM.indexOf('Tagihan Ditolak keuangan Unit');
   return 3; // Default: Pengajuan Tagihan Oleh Vendor
+}
+
+function hitungPersenRoketBPM(updateStatusText) {
+  const low = (updateStatusText || '').trim().toLowerCase();
+  if (PROGRES_PERSEN_BPM[low] !== undefined) return PROGRES_PERSEN_BPM[low];
+  const idx = indeksTahapBPM(updateStatusText);
+  const maxIdx = Math.max(1, URUTAN_UPDATE_STATUS_BPM.length - 1);
+  return Math.max(5, Math.min(100, Math.round((idx / maxIdx) * 100)));
+}
+
+// Menghitung status & persentase jalur Latest, Hardcopy, dan Tax dari data baris
+function analisisJalurSubmission(rowData) {
+  const bpm = tentukanStatusBPM(rowData);
+  const pasangan = dapatkanPasanganKolomBPM(bpm.updateStatus);
+
+  const latestVal = (rowData.latest_submission_status || pasangan.latest || '-').trim();
+  const hardcopyVal = (rowData.hardcopy_submission_status || pasangan.hardcopy || 'Belum Ada / Belum Diterima').trim();
+  const taxVal = (rowData.tax_verification_status || pasangan.tax || 'Belum Diverifikasi').trim();
+
+  const latestLow = latestVal.toLowerCase();
+  const hardcopyLow = hardcopyVal.toLowerCase();
+  const taxLow = taxVal.toLowerCase();
+
+  // Progres jalur Latest (0 - 100%)
+  let latestPct = 20;
+  let latestJalurAktif = false;
+  if (latestLow.includes('lunas') || latestLow.includes('terbayar')) {
+    latestPct = 100;
+  } else if (latestLow.includes('pembayaran') || latestLow.includes('keuangan pusat') || latestLow.includes('uid')) {
+    latestPct = 85;
+  } else if (latestLow.includes('disetujui') || latestLow.includes('diverifikasi')) {
+    latestPct = 65;
+  } else if (latestLow.includes('didraf') || latestLow.includes('diperiksa') || latestLow.includes('diperbaharui') || latestLow.includes('ditolak')) {
+    latestPct = 42;
+    latestJalurAktif = true;
+  } else if (latestLow.includes('disubmit')) {
+    latestPct = 28;
+  }
+
+  // Progres jalur Hardcopy (0 - 100%)
+  let hardcopyPct = 10;
+  let hardcopyJalurAktif = false;
+  if (hardcopyLow.includes('sudah diverifikasi')) {
+    hardcopyPct = 100;
+  } else if (hardcopyLow.includes('sudah diterima')) {
+    hardcopyPct = 72;
+  } else if (hardcopyLow.includes('belum diterima') || hardcopyLow.includes('ditolak')) {
+    hardcopyPct = 35;
+    hardcopyJalurAktif = true;
+  }
+
+  // Progres jalur Tax (0 - 100%)
+  let taxPct = 10;
+  let taxJalurAktif = false;
+  if (taxLow.includes('sudah diverifikasi')) {
+    taxPct = 100;
+  } else if (taxLow.includes('sedang diverifikasi')) {
+    taxPct = 65;
+    taxJalurAktif = true;
+  } else if (taxLow.includes('ditolak')) {
+    taxPct = 30;
+    taxJalurAktif = true;
+  } else if (taxLow.includes('belum diverifikasi')) {
+    taxPct = 25;
+    taxJalurAktif = true;
+  }
+
+  const roketPct = hitungPersenRoketBPM(bpm.updateStatus);
+
+  // Menentukan jalur mana yang paling disorot saat ini
+  let jalurSorotan = 'LATEST';
+  let labelJalurSorotan = 'Latest Submission';
+  if (bpm.updateStatus.toLowerCase().includes('hardcopy')) {
+    jalurSorotan = 'HARDCOPY';
+    labelJalurSorotan = 'Hardcopy Submission';
+  } else if (bpm.updateStatus.toLowerCase().includes('tax') || bpm.updateStatus.toLowerCase().includes('pajak')) {
+    jalurSorotan = 'TAX';
+    labelJalurSorotan = 'Tax Verification';
+  } else if (hardcopyJalurAktif && !latestJalurAktif && roketPct >= 60) {
+    jalurSorotan = 'HARDCOPY';
+    labelJalurSorotan = 'Hardcopy Submission';
+  } else if (taxJalurAktif && roketPct >= 40 && roketPct < 65) {
+    jalurSorotan = 'TAX';
+    labelJalurSorotan = 'Tax Verification';
+  }
+
+  return {
+    bpm,
+    latestVal,
+    hardcopyVal,
+    taxVal,
+    latestPct,
+    hardcopyPct,
+    taxPct,
+    roketPct,
+    jalurSorotan,
+    labelJalurSorotan
+  };
 }
 
 // 1. Cek apakah status VIP berada di 4 tahap yang memerlukan aksi Vendor
@@ -128,18 +249,134 @@ function cariNamaStatusApproval(updateStatus, requestor) {
 // Membuat elemen canvas ikon Roket 🚀 untuk titik ujung grafik timeline
 function buatIkonRoketCanvas() {
   const c = document.createElement('canvas');
-  c.width = 30;
-  c.height = 30;
+  c.width = 32;
+  c.height = 32;
   const ctx = c.getContext('2d');
-  ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.font = '24px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🚀', 15, 16);
+  ctx.fillText('🚀', 16, 17);
   return c;
 }
 
-// 3. Render Grafik Garis Waktu (Mengacu ke Kolom Update Status BPM + Roket 🚀 Interaktif)
+// Render Jalur Animasi Horizontal (Latest, Hardcopy, Tax) & Posisi Roket 🚀
+function renderJalurAnimasiSubmission(row, overrideUpdateStatus = null) {
+  const container = document.getElementById('roket-lanes-container');
+  if (!container) return;
+
+  const isManajemen = userProfile && userProfile.role === 'manajemen';
+  const baseRow = overrideUpdateStatus
+    ? {
+        ...row,
+        ...(() => {
+          const p = dapatkanPasanganKolomBPM(overrideUpdateStatus);
+          return {
+            latest_submission_status: p.latest,
+            hardcopy_submission_status: p.hardcopy,
+            tax_verification_status: p.tax
+          };
+        })()
+      }
+    : row;
+
+  const info = analisisJalurSubmission(baseRow);
+  const statusAktif = overrideUpdateStatus || info.bpm.updateStatus;
+
+  const renderLane = ({ kode, judul, nilaiTeks, pct, isSorotan, warnaBar, warnaBadge }) => {
+    const clampedPct = Math.max(6, Math.min(100, pct));
+    const roketDiLaneIni = info.jalurSorotan === kode;
+
+    return `
+      <div class="rounded-xl border ${isSorotan ? 'border-emerald-400/60 bg-zinc-900/95 shadow-md shadow-emerald-950/30' : 'border-zinc-800/90 bg-zinc-950/80'} p-3 transition-all duration-500">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="rounded px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${warnaBadge}">${judul}</span>
+            ${isSorotan ? `<span class="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[9px] font-bold text-emerald-300 animate-pulse">🚀 Posisi Roket</span>` : ''}
+          </div>
+          <span class="text-[11px] font-bold text-zinc-200 truncate max-w-full sm:max-w-md" title="${nilaiTeks}">${nilaiTeks}</span>
+        </div>
+
+        <div class="relative h-6 w-full flex items-center">
+          <!-- Jalur Lintasan Dasar -->
+          <div class="h-2.5 w-full rounded-full bg-zinc-800 overflow-hidden border border-zinc-700/60">
+            <div class="h-full ${warnaBar} transition-all duration-700 ease-out rounded-full" style="width: ${clampedPct}%"></div>
+          </div>
+
+          <!-- Penanda Titik & Roket Mengarah ke Samping -->
+          <div
+            ${isManajemen && roketDiLaneIni ? `onclick="bukaPemilihRoketBPM()" title="Klik 🚀 untuk mengubah tahap status"` : ''}
+            class="absolute -translate-x-1/2 transition-all duration-700 ease-out flex items-center justify-center ${isManajemen && roketDiLaneIni ? 'cursor-pointer hover:scale-125' : ''}"
+            style="left: ${clampedPct}%"
+          >
+            ${roketDiLaneIni
+              ? `<span class="text-xl drop-shadow-[0_0_8px_rgba(16,185,129,0.85)] select-none">🚀</span>`
+              : `<span class="h-3 w-3 rounded-full bg-white border-2 border-emerald-400 shadow"></span>`
+            }
+          </div>
+        </div>
+
+        <div class="mt-1 flex items-center justify-between text-[10px] text-zinc-400">
+          <span>Tahap: <strong class="text-zinc-200">${statusAktif}</strong></span>
+          <span class="font-mono font-bold text-emerald-400">${clampedPct}%</span>
+        </div>
+      </div>
+    `;
+  };
+
+  container.innerHTML = `
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-900/90 border border-zinc-800 px-3 py-2 text-[11px]">
+      <div>
+        <span class="text-zinc-400">Lintasan Aktif Roket:</span>
+        <strong class="ml-1 text-emerald-400">${info.labelJalurSorotan}</strong>
+        <span class="text-zinc-500">•</span>
+        <span class="text-zinc-300">${statusAktif}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="font-mono text-xs font-extrabold text-amber-300">Progres ${info.roketPct}%</span>
+        ${isManajemen
+          ? `<button type="button" onclick="bukaPemilihRoketBPM()" class="rounded bg-emerald-600/30 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-600/50">Ubah Jalur 🚀</button>`
+          : ''}
+      </div>
+    </div>
+
+    <div class="space-y-2.5">
+      ${renderLane({
+        kode: 'LATEST',
+        judul: '1. Latest Submission',
+        nilaiTeks: info.latestVal,
+        pct: info.latestPct,
+        isSorotan: info.jalurSorotan === 'LATEST',
+        warnaBar: 'bg-gradient-to-r from-sky-500 to-emerald-400',
+        warnaBadge: 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+      })}
+
+      ${renderLane({
+        kode: 'HARDCOPY',
+        judul: '2. Hardcopy Submission',
+        nilaiTeks: info.hardcopyVal,
+        pct: info.hardcopyPct,
+        isSorotan: info.jalurSorotan === 'HARDCOPY',
+        warnaBar: 'bg-gradient-to-r from-amber-500 to-emerald-400',
+        warnaBadge: 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+      })}
+
+      ${renderLane({
+        kode: 'TAX',
+        judul: '3. Tax Verification',
+        nilaiTeks: info.taxVal,
+        pct: info.taxPct,
+        isSorotan: info.jalurSorotan === 'TAX',
+        warnaBar: 'bg-gradient-to-r from-purple-500 to-emerald-400',
+        warnaBadge: 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+      })}
+    </div>
+  `;
+}
+
+// 3. Render Grafik Garis Waktu Horizontal (Mengacu ke Kolom Update Status BPM + Jalur Submission + Roket 🚀)
 async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStatus = null) {
+  renderJalurAnimasiSubmission(row, overrideUpdateStatus);
+
   const canvas = document.getElementById('chartTimelineKontrak');
   const listLogEl = document.getElementById('timeline-kontrak-riwayat');
   if (!canvas) return;
@@ -179,14 +416,22 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
       [l.field_diubah]: l.nilai_baru
     }).updateStatus;
 
+    const infoTitik = analisisJalurSubmission({ ...row, [l.field_diubah]: l.nilai_baru });
     titikWaktu.push(wkt);
     titikIndexY.push(indeksTahapBPM(statusTerkait));
-    titikTooltip.push(`${statusTerkait} (oleh ${l.diubah_oleh})`);
+    titikTooltip.push(
+      `${statusTerkait} | Latest: ${infoTitik.latestVal} | Hardcopy: ${infoTitik.hardcopyVal} | Tax: ${infoTitik.taxVal} (oleh ${l.diubah_oleh})`
+    );
   });
 
   // Titik ujung terkini (Ikon Roket 🚀)
   const bpmSaatIni = tentukanStatusBPM(row);
   const statusAkhir = overrideUpdateStatus || bpmSaatIni.updateStatus;
+  const infoAkhir = analisisJalurSubmission(
+    overrideUpdateStatus
+      ? { ...row, ...dapatkanPasanganKolomBPM(overrideUpdateStatus) }
+      : row
+  );
   const wktKini = overrideUpdateStatus
     ? 'Preview Baru 🚀'
     : (row.updated_at
@@ -196,14 +441,13 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
   titikWaktu.push(wktKini);
   titikIndexY.push(indeksTahapBPM(statusAkhir));
   titikTooltip.push(
-    isManajemen
-      ? `🚀 POSISI SAAT INI: ${statusAkhir} (Klik ikon roket untuk majukan/ubah tahap!)`
-      : `🚀 POSISI SAAT INI: ${statusAkhir}`
+    `🚀 ${statusAkhir} — [Latest: ${infoAkhir.latestVal} | Hardcopy: ${infoAkhir.hardcopyVal} | Tax: ${infoAkhir.taxVal}]` +
+    (isManajemen ? ' (Klik roket untuk ubah tahap)' : '')
   );
 
   const ikonRoket = buatIkonRoketCanvas();
   const pointStyles = titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? ikonRoket : 'circle'));
-  const pointRadii = titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? 14 : 4));
+  const pointRadii = titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? 15 : 4));
 
   if (chartTimelineKontrakInstance) chartTimelineKontrakInstance.destroy();
   chartTimelineKontrakInstance = new Chart(canvas.getContext('2d'), {
@@ -218,11 +462,11 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
         borderWidth: 2.5,
         pointStyle: pointStyles,
         pointRadius: pointRadii,
-        pointHoverRadius: titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? 17 : 6)),
+        pointHoverRadius: titikIndexY.map((_, i) => (i === titikIndexY.length - 1 ? 18 : 6)),
         pointBackgroundColor: '#38bdf8',
         pointBorderColor: '#ffffff',
         fill: true,
-        tension: 0.2
+        tension: 0.35
       }]
     },
     options: {
@@ -230,7 +474,6 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
       maintainAspectRatio: false,
       onClick: (evt, elements) => {
         if (!isManajemen) return;
-        // Jika pengguna mengklik titik ujung (ikon roket 🚀) atau area ujung grafik, buka pemilih Update Status
         if (elements.length > 0 && elements[0].index === titikIndexY.length - 1) {
           bukaPemilihRoketBPM();
         }
@@ -251,7 +494,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
       scales: {
         x: {
           grid: { color: 'rgba(39, 39, 42, 0.6)' },
-          ticks: { color: '#a1a1aa', font: { size: 9 } }
+          ticks: { color: '#a1a1aa', font: { size: 9.5 } }
         },
         y: {
           min: 0,
@@ -261,10 +504,10 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
             stepSize: 1,
             autoSkip: false,
             color: '#d4d4d8',
-            font: { size: 8.5 },
+            font: { size: 9.5 },
             callback: (val) => {
               const label = URUTAN_UPDATE_STATUS_BPM[val] || '';
-              return label.length > 42 ? label.slice(0, 40) + '...' : label;
+              return label.length > 48 ? label.slice(0, 46) + '...' : label;
             }
           }
         }
@@ -274,7 +517,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideUpdateStat
 
   if (listLogEl) {
     if (!logs || logs.length === 0) {
-      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perpindahan status tercatat. ${isManajemen ? 'Klik ikon 🚀 di ujung grafik untuk memperbarui tahap.' : ''}</div>`;
+      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perpindahan status tercatat. ${isManajemen ? 'Klik ikon 🚀 di jalur/grafik untuk memperbarui tahap.' : ''}</div>`;
     } else {
       listLogEl.innerHTML = logs.slice().reverse().map(l => `
         <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1.5 text-[11px]">
@@ -299,7 +542,7 @@ function bukaPemilihRoketBPM() {
   if (sel && !panel.classList.contains('hidden')) sel.focus();
 }
 
-// Menerapkan Update Status dari pilihan Roket 🚀 -> otomatis isi Latest, Hardcopy, Tax & pindahkan Roket!
+// Menerapkan Update Status dari pilihan Roket 🚀 -> otomatis isi Latest, Hardcopy, Tax & field bawah!
 function terapkanPilihanRoketBPM(rowAsli) {
   const sel = document.getElementById('roket-target-update-status');
   if (!sel || !sel.value) return;
@@ -309,16 +552,24 @@ function terapkanPilihanRoketBPM(rowAsli) {
   const elHardcopy = document.getElementById('ed-vip-hardcopy');
   const elTax = document.getElementById('ed-vip-tax');
   const elBerkas = document.getElementById('ed-vip-berkas');
+  const elApproval = document.getElementById('ed-vip-approval');
+  const reqVal = (document.getElementById('ed-vip-requestor')?.value || rowAsli.requestor || '').trim();
 
   if (elLatest) elLatest.value = pasangan.latest;
   if (elHardcopy) elHardcopy.value = pasangan.hardcopy;
   if (elTax) elTax.value = pasangan.tax;
 
-  if (elBerkas && pasangan.updateStatus.toLowerCase() === 'terbayar') {
-    elBerkas.value = 'Selesai / Terbayar';
+  if (elBerkas) {
+    elBerkas.value = pasangan.updateStatus.toLowerCase() === 'terbayar'
+      ? 'Selesai / Terbayar'
+      : pasangan.updateStatus;
   }
 
-  // Perbarui banner status & gambar ulang grafik dengan posisi Roket 🚀 baru
+  if (elApproval) {
+    elApproval.value = cariNamaStatusApproval(pasangan.updateStatus, reqVal);
+  }
+
+  // Perbarui banner status & gambar ulang jalur + grafik dengan posisi Roket 🚀 baru
   if (typeof perbaruiPreviewStatusModalVIP === 'function') {
     perbaruiPreviewStatusModalVIP(rowAsli, pasangan.updateStatus);
   }
