@@ -3,11 +3,11 @@
 // ============================================================================
 
 const SUPABASE_URL = 'https://zhorrsjhbdfegjqglicr.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpob3Jyc2poYmRmZWdqcWdsaWNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3ODk5MjAsImV4cCI6MjExMjM2NTkyMH0.R6KHEWBfRwMyC03UuqViUtbB0WfWdMTDt5rRfNiJ-Yg'; //
+const SUPABASE_ANON_KEY = 'MASUKKAN_ANON_KEY_SUPABASE_ANDA_DI_SINI';
 
-// Konfigurasi Notifikasi Grup Telegram (Isi Token & Chat ID grup Anda)
-const TELEGRAM_BOT_TOKEN = '9252825392:AAFSibPKQk7A6QzO8fYPgyWTprfYgvy0qJw';
-const TELEGRAM_CHAT_ID = '-1005830916892';
+// Konfigurasi Notifikasi Grup Telegram
+const TELEGRAM_BOT_TOKEN = 'MASUKKAN_TOKEN_BOT_TELEGRAM_ANDA';
+const TELEGRAM_CHAT_ID = 'MASUKKAN_CHAT_ID_GRUP_TELEGRAM_ANDA';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
