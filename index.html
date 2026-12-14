@@ -641,11 +641,13 @@
 
   <!-- MODAL EDIT DATA -->
   <div id="edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+    <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
         <h3 id="edit-modal-title" class="text-base font-bold text-white">Edit Data</h3>
         <button onclick="tutupEditModal()" class="text-zinc-400 hover:text-white text-lg">✕</button>
       </div>
+      <!-- Wadah Timeline Roket Memanjang & Panel Pilihan Per Spot -->
+      <div id="vip-rocket-workspace" class="hidden w-full mb-4"></div>
       <form id="edit-modal-form" class="space-y-3 text-xs"></form>
     </div>
   </div>
