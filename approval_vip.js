@@ -1,5 +1,5 @@
 // ============================================================================
-// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, CHECKPOINT ROKET ALA FLAPPY & NOTIF
+// MODUL APPROVAL VIP, 32 ATURAN PORTAL VIP, ARENA FLAPPY ROKET & NOTIFIKASI
 // ============================================================================
 
 window.dataMasterApproval = [];
@@ -51,7 +51,6 @@ function cariIndexCheckpointTerdekat(rowData) {
   const bpm = typeof tentukanStatusBPM === 'function' ? tentukanStatusBPM(rowData) : { updateStatus: '' };
   const upd = (bpm.updateStatus || '').trim().toLowerCase();
 
-  // 1. Cocokkan kombinasi 3 submission terlebih dahulu
   const exactIdx = ATURAN_32_PORTAL_VIP.findIndex(a =>
     a.latest.toLowerCase() === lat &&
     a.hardcopy.toLowerCase() === hc &&
@@ -59,17 +58,15 @@ function cariIndexCheckpointTerdekat(rowData) {
   );
   if (exactIdx !== -1) return exactIdx;
 
-  // 2. Cocokkan update status + latest
   const updLatIdx = ATURAN_32_PORTAL_VIP.findIndex(a =>
     a.update.toLowerCase() === upd && a.latest.toLowerCase() === lat
   );
   if (updLatIdx !== -1) return updLatIdx;
 
-  // 3. Cocokkan update status saja
   const updIdx = ATURAN_32_PORTAL_VIP.findIndex(a => a.update.toLowerCase() === upd);
   if (updIdx !== -1) return updIdx;
 
-  return 0; // Mulai dari No. 1 (Hardcopy Belum diterima di KU)
+  return 0;
 }
 
 function dapatkanAturanCheckpoint(idx) {
@@ -169,7 +166,6 @@ function buatIkonRoketCanvas() {
   return c;
 }
 
-// Sinkronkan field form di bawah berdasarkan Checkpoint No. 1..32 yang dipilih roket
 function sinkronkanFormDenganCheckpoint(rowAsli, idxBaru) {
   indexCheckpointAktif = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 1, idxBaru));
   const aturan = dapatkanAturanCheckpoint(indexCheckpointAktif);
@@ -193,7 +189,7 @@ function sinkronkanFormDenganCheckpoint(rowAsli, idxBaru) {
   renderGrafikTimelineKontrak(rowAsli.submission_number, rowAsli, aturan);
 }
 
-// Render Jalur Checkpoint Horizontal Ala Flappy Bird (No. 1 -> No. 32)
+// Arena Jalur Pipa & Persimpangan Checkpoint ala Flappy Bird (No. 1 -> No. 32)
 function renderJalurCheckpointFlappy(row, aturanAktif = null) {
   const container = document.getElementById('roket-lanes-container');
   if (!container) return;
@@ -202,94 +198,131 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
   const aktif = aturanAktif || dapatkanAturanCheckpoint(indexCheckpointAktif);
   const idxAktif = aktif.no - 1;
 
-  // Tampilkan 5 checkpoint di sekitar posisi roket agar mudah dibaca & tidak sempit
-  const startIdx = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 5, idxAktif - 1));
-  const jendelaCP = ATURAN_32_PORTAL_VIP.slice(startIdx, startIdx + 5);
+  // Tampilkan 6 kolom checkpoint bergulir sepanjang jalur 1..32
+  const startIdx = Math.max(0, Math.min(ATURAN_32_PORTAL_VIP.length - 6, idxAktif - 1));
+  const kolomPipa = ATURAN_32_PORTAL_VIP.slice(startIdx, startIdx + 6);
   const akhir32 = ATURAN_32_PORTAL_VIP[ATURAN_32_PORTAL_VIP.length - 1];
 
+  // Tinggi celah (gap) bervariasi tiap nomor checkpoint agar terasa seperti jalur/persimpangan Flappy Bird
+  const posisiGapPersen = (no) => {
+    const pola = [38, 52, 32, 48, 58, 35, 46, 55];
+    return pola[(no - 1) % pola.length];
+  };
+
   container.innerHTML = `
-    <!-- Panel Kontrol Maju / Mundur / Pilih Nomor 1..32 -->
-    <div class="rounded-xl border border-sky-500/40 bg-zinc-900/95 p-3 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="rounded bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
-            CHECKPOINT #${aktif.no} / 32
-          </span>
-          <strong class="ml-1.5 text-xs text-white">${aktif.update}</strong>
+    <div class="rounded-2xl border border-sky-500/40 bg-zinc-950 p-3 space-y-3">
+      <!-- Bar Atas: Info Checkpoint Aktif + Tombol Mundur / Maju / Pilih No 1..32 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="rounded-md bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
+              CP #${aktif.no} / 32
+            </span>
+            <span class="text-xs font-extrabold text-white truncate">${aktif.update}</span>
+          </div>
+          <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px]">
+            <span class="text-sky-300"><strong>Latest:</strong> ${aktif.latest || '-'}</span>
+            <span class="text-amber-300"><strong>Hardcopy:</strong> ${aktif.hardcopy || '-'}</span>
+            <span class="text-purple-300"><strong>Tax:</strong> ${aktif.tax || '-'}</span>
+          </div>
         </div>
+
         ${isManajemen ? `
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" id="btn-cp-mundur"
-              class="rounded-lg border border-amber-500/50 bg-amber-950/50 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-900/60">
+              class="rounded-lg border border-amber-500/50 bg-amber-950/60 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-900/70">
               ⬅ Mundur
             </button>
             <button type="button" id="btn-cp-maju"
               class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500">
               Maju ➡
             </button>
+            <select id="sel-cp-langsung" title="Pilih langsung nomor aturan #1-#32"
+              class="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] text-white">
+              ${ATURAN_32_PORTAL_VIP.map(a => `
+                <option value="${a.no - 1}" ${a.no === aktif.no ? 'selected' : ''}>
+                  #${a.no} — ${a.update.slice(0, 28)} (${(a.latest || '-').slice(0, 18)})
+                </option>
+              `).join('')}
+            </select>
           </div>
         ` : ''}
       </div>
 
-      <!-- 3 Jalur Submission pada Checkpoint Aktif -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
-        <div class="rounded-lg border border-sky-500/30 bg-sky-950/25 p-2">
-          <div class="text-[9px] font-bold uppercase text-sky-400">Jalur Latest Submission</div>
-          <div class="mt-0.5 font-semibold text-white">${aktif.latest || '-'}</div>
-        </div>
-        <div class="rounded-lg border border-amber-500/30 bg-amber-950/25 p-2">
-          <div class="text-[9px] font-bold uppercase text-amber-400">Jalur Hardcopy Submission</div>
-          <div class="mt-0.5 font-semibold text-white">${aktif.hardcopy || '-'}</div>
-        </div>
-        <div class="rounded-lg border border-purple-500/30 bg-purple-950/25 p-2">
-          <div class="text-[9px] font-bold uppercase text-purple-400">Jalur Tax Verification</div>
-          <div class="mt-0.5 font-semibold text-white">${aktif.tax || '-'}</div>
-        </div>
-      </div>
+      <!-- ARENA JALUR FLAPPY BIRD (PIPA ATAS & BAWAH + PERSIMPANGAN SUBMISSION + ROKET 🚀) -->
+      <div class="relative h-64 w-full overflow-x-auto rounded-xl border-2 border-sky-400/30 bg-gradient-to-b from-sky-900/80 via-sky-950/90 to-emerald-950/90 select-none">
+        <div class="relative h-full min-w-[660px] grid grid-cols-6">
+          <!-- Garis Jalur Submission Horizontal di Latar Belakang -->
+          <div class="pointer-events-none absolute inset-x-0 top-[22%] border-t border-dashed border-sky-400/25 flex items-center px-2">
+            <span class="rounded bg-sky-950/90 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">JALUR LATEST</span>
+          </div>
+          <div class="pointer-events-none absolute inset-x-0 top-[50%] border-t border-dashed border-amber-400/25 flex items-center px-2">
+            <span class="rounded bg-amber-950/90 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">JALUR HARDCOPY</span>
+          </div>
+          <div class="pointer-events-none absolute inset-x-0 top-[78%] border-t border-dashed border-purple-400/25 flex items-center px-2">
+            <span class="rounded bg-purple-950/90 px-1.5 py-0.5 text-[9px] font-bold text-purple-300">JALUR TAX</span>
+          </div>
 
-      <!-- Lintasan Pipa / Checkpoint Mengarah ke Samping (Ala Flappy Bird) -->
-      <div class="relative overflow-x-auto rounded-xl border border-emerald-500/30 bg-gradient-to-r from-sky-950/50 via-zinc-950 to-emerald-950/50 p-3">
-        <div class="grid grid-cols-5 gap-2 min-w-[640px] items-stretch">
-          ${jendelaCP.map((cp) => {
-            const isPosisiRoket = cp.no === aktif.no;
-            const sudahLewat = cp.no < aktif.no;
+          ${kolomPipa.map((cp) => {
+            const isAktif = cp.no === aktif.no;
+            const gapTop = posisiGapPersen(cp.no); // posisi celah pipa (%)
+            const gapHeight = 24; // tinggi celah persimpangan (%)
+            const atasHeight = Math.max(8, gapTop - gapHeight / 2);
+            const bawahTop = Math.min(92, gapTop + gapHeight / 2);
+
             return `
-              <button type="button"
-                ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1})"` : 'disabled'}
-                class="group relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all duration-300 ${
-                  isPosisiRoket
-                    ? 'border-emerald-400 bg-emerald-950/60 shadow-lg shadow-emerald-900/40 scale-[1.02]'
-                    : sudahLewat
-                      ? 'border-emerald-700/60 bg-zinc-900/80 hover:border-emerald-400'
-                      : 'border-zinc-700/80 bg-zinc-900/50 hover:border-sky-400'
-                }">
-                <!-- Pipa Atas & Bawah Ala Flappy Bird -->
-                <div class="flex items-center justify-between gap-1 mb-1.5">
-                  <span class="rounded bg-emerald-600/90 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                    #${cp.no}
-                  </span>
-                  <span class="text-lg leading-none transition-transform duration-300 ${isPosisiRoket ? 'scale-125' : 'opacity-40 group-hover:opacity-80'}">
-                    ${isPosisiRoket ? '🚀' : (sudahLewat ? '🟢' : '⚪')}
-                  </span>
+              <div
+                ${isManajemen ? `onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, ${cp.no - 1})"` : ''}
+                class="group relative h-full border-x border-white/5 flex flex-col items-center justify-between ${isManajemen ? 'cursor-pointer' : ''}"
+              >
+                <!-- Pipa Atas Ala Flappy Bird -->
+                <div
+                  style="height: ${atasHeight}%"
+                  class="w-11 rounded-b-md border-x-2 border-b-2 ${isAktif ? 'border-emerald-300 bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-700 shadow-[0_0_15px_rgba(52,211,153,0.5)]' : 'border-emerald-700/70 bg-gradient-to-r from-emerald-800/80 via-emerald-600/80 to-emerald-900/80 group-hover:border-emerald-400'} transition-all duration-500 flex items-end justify-center pb-1"
+                >
+                  <span class="rounded bg-black/60 px-1 text-[9px] font-extrabold text-white">#${cp.no}</span>
                 </div>
 
-                <div class="text-[11px] font-bold text-white leading-snug line-clamp-2 mb-1.5">
-                  ${cp.update}
+                <!-- Label Persimpangan di Celah Pipa -->
+                <div
+                  style="top: ${gapTop}%"
+                  class="pointer-events-none z-10 -translate-y-1/2 w-[92%] rounded-md px-1.5 py-1 text-center transition-all duration-500 ${
+                    isAktif
+                      ? 'bg-zinc-950/95 border border-emerald-400 shadow-md'
+                      : 'bg-zinc-950/75 border border-zinc-700/70 opacity-80 group-hover:opacity-100'
+                  }"
+                >
+                  <div class="text-[9.5px] font-extrabold leading-tight ${isAktif ? 'text-emerald-300' : 'text-zinc-200'} line-clamp-2">
+                    ${cp.update}
+                  </div>
+                  <div class="mt-0.5 text-[8px] text-sky-300 truncate">${cp.latest || '-'}</div>
+                  <div class="text-[8px] text-amber-300 truncate">${cp.hardcopy || '-'}</div>
+                  <div class="text-[8px] text-purple-300 truncate">${cp.tax || '-'}</div>
                 </div>
 
-                <div class="space-y-0.5 border-t border-zinc-800 pt-1.5 text-[9.5px] text-zinc-300">
-                  <div class="truncate"><span class="text-sky-400">L:</span> ${cp.latest || '-'}</div>
-                  <div class="truncate"><span class="text-amber-400">H:</span> ${cp.hardcopy || '-'}</div>
-                  <div class="truncate"><span class="text-purple-400">T:</span> ${cp.tax || '-'}</div>
-                </div>
-              </button>
+                <!-- Pipa Bawah Ala Flappy Bird -->
+                <div
+                  style="height: ${Math.max(8, 100 - bawahTop)}%"
+                  class="w-11 rounded-t-md border-x-2 border-t-2 ${isAktif ? 'border-emerald-300 bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-700 shadow-[0_0_15px_rgba(52,211,153,0.5)]' : 'border-emerald-700/70 bg-gradient-to-r from-emerald-800/80 via-emerald-600/80 to-emerald-900/80 group-hover:border-emerald-400'} transition-all duration-500"
+                ></div>
+
+                <!-- Roket 🚀 Meluncur Mulus di Checkpoint Aktif -->
+                ${isAktif ? `
+                  <div
+                    style="top: ${gapTop}%"
+                    class="pointer-events-none z-20 -translate-y-1/2 text-2xl drop-shadow-[0_0_12px_rgba(251,191,36,0.95)] transition-all duration-500 ease-out animate-bounce"
+                  >
+                    🚀
+                  </div>
+                ` : ''}
+              </div>
             `;
           }).join('')}
         </div>
       </div>
 
-      <!-- Ujung Jalur: Referensi Lengkap Checkpoint #32 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-[10.5px]">
+      <!-- Ujung Jalur (#32) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10.5px]">
         <div class="text-zinc-300">
           <span class="font-extrabold text-emerald-400">🏁 Ujung Jalur (#32):</span>
           <strong class="text-white">${akhir32.update}</strong> —
@@ -300,7 +333,7 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
         ${isManajemen ? `
           <button type="button" onclick="sinkronkanFormDenganCheckpoint(window._rowVIPAktif, 31)"
             class="rounded bg-zinc-800 border border-zinc-700 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-zinc-700">
-            Loncat ke #32
+            Ke #32
           </button>
         ` : ''}
       </div>
@@ -313,9 +346,11 @@ function renderJalurCheckpointFlappy(row, aturanAktif = null) {
   document.getElementById('btn-cp-maju')?.addEventListener('click', () => {
     sinkronkanFormDenganCheckpoint(row, indexCheckpointAktif + 1);
   });
+  document.getElementById('sel-cp-langsung')?.addEventListener('change', (ev) => {
+    sinkronkanFormDenganCheckpoint(row, Number(ev.target.value));
+  });
 }
 
-// Render Grafik Garis Waktu Horizontal + Jalur Checkpoint
 async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = null) {
   window._rowVIPAktif = row;
   const aktif = overrideAturan || dapatkanAturanCheckpoint(indexCheckpointAktif);
@@ -436,7 +471,7 @@ async function renderGrafikTimelineKontrak(submissionNo, row, overrideAturan = n
 
   if (listLogEl) {
     if (!logs || logs.length === 0) {
-      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perpindahan status tercatat. ${isManajemen ? 'Gunakan tombol Maju/Mundur atau klik checkpoint #1..#32.' : ''}</div>`;
+      listLogEl.innerHTML = `<div class="text-[11px] text-zinc-500 italic">Belum ada riwayat perpindahan status tercatat. ${isManajemen ? 'Gunakan tombol Maju/Mundur atau klik jalur pipa #1..#32.' : ''}</div>`;
     } else {
       listLogEl.innerHTML = logs.slice().reverse().map(l => `
         <div class="flex items-start justify-between gap-2 border-b border-zinc-800/80 py-1.5 text-[11px]">
