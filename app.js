@@ -59,6 +59,25 @@ function parseTanggalExcel(cell) {
   return null;
 }
 
+// Normalisasi nama PT/Vendor & isolasi data per role
+function normalisasiNamaVendor(nama) {
+  return String(nama || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, ' ');
+}
+
+function dapatkanDataVIPTerfilterRole() {
+  const semua = Array.isArray(window.dataVIP) ? window.dataVIP : [];
+  if (!userProfile) return [];
+  if (userProfile.role === 'manajemen') return semua;
+
+  const vendorAkun = normalisasiNamaVendor(userProfile.vendor_name);
+  if (!vendorAkun) return [];
+
+  return semua.filter(r => normalisasiNamaVendor(r.vendor_name) === vendorAkun);
+}
+
 setInterval(() => {
   const el = document.getElementById('live-clock');
   if (el) {
@@ -116,7 +135,7 @@ async function muatProfilUser(userId, email) {
     el.style.display = isVendor ? 'none' : '';
   });
 
-  renderTabelMatrixBPM();
+  if (typeof renderTabelMatrixBPM === 'function') renderTabelMatrixBPM();
   await muatSemuaData();
 }
 
@@ -134,10 +153,15 @@ async function muatSemuaData() {
   ]);
 
   if (!resMasterApp.error) window.dataMasterApproval = resMasterApp.data || [];
-  if (!resVip.error) window.dataVIP = resVip.data || [];
+  if (!resVip.error) {
+    const rawVip = resVip.data || [];
+    window.dataVIP = userProfile.role === 'manajemen'
+      ? rawVip
+      : rawVip.filter(r => normalisasiNamaVendor(r.vendor_name) === normalisasiNamaVendor(userProfile.vendor_name));
+  }
 
-  renderDashboardVIP();
-  renderTabelVIP();
+  if (typeof renderDashboardVIP === 'function') renderDashboardVIP();
+  if (typeof renderTabelVIP === 'function') renderTabelVIP();
 
   if (userProfile.role === 'manajemen') {
     const [resAi, resLog, resHist] = await Promise.all([
@@ -149,8 +173,8 @@ async function muatSemuaData() {
     if (!resLog.error) dataAuditLog = resLog.data || [];
     if (!resHist.error) dataUploadHistory = resHist.data || [];
 
-    renderDashboardAI();
-    renderTabelAI();
+    if (typeof renderDashboardAI === 'function') renderDashboardAI();
+    if (typeof renderTabelAI === 'function') renderTabelAI();
     renderLogsheet();
     renderUploadHistory();
     if (typeof renderTabelMasterApproval === 'function') renderTabelMasterApproval();
@@ -196,15 +220,15 @@ function bukaHalaman(page, subFilter = 'ALL') {
   document.getElementById('breadcrumb').innerHTML = `Home / <span class="text-white font-semibold uppercase">${page.replace('-', ' ')}</span>`;
 
   if (page === 'vip-list') {
-    vipSubFilterAktif = subFilter;
-    renderTabelVIP();
+    if (typeof vipSubFilterAktif !== 'undefined') vipSubFilterAktif = subFilter;
+    if (typeof renderTabelVIP === 'function') renderTabelVIP();
   } else if (page === 'ai-list') {
-    aiJenisSubFilter = subFilter;
+    if (typeof aiJenisSubFilter !== 'undefined') aiJenisSubFilter = subFilter;
     const selJenis = document.getElementById('ai-table-filter-jenis');
     if (selJenis && (subFilter === 'Murni' || subFilter === 'Lanjutan')) selJenis.value = subFilter;
-    renderTabelAI();
+    if (typeof renderTabelAI === 'function') renderTabelAI();
   } else if (page === 'master-approval') {
-    renderTabelMasterApproval();
+    if (typeof renderTabelMasterApproval === 'function') renderTabelMasterApproval();
   }
 }
 
@@ -306,16 +330,20 @@ function bukaModalEditVIP(submissionNo) {
   const row = window.dataVIP.find(r => r.submission_number === submissionNo);
   if (!row) return;
 
+  const isVendor = userProfile.role === 'vendor';
+  if (isVendor && normalisasiNamaVendor(row.vendor_name) !== normalisasiNamaVendor(userProfile.vendor_name)) {
+    alert('Akses ditolak: Anda hanya dapat melihat/mengecek progres transaksi milik vendor Anda sendiri.');
+    return;
+  }
+
   perlebarModalKeSamping();
 
-  const isVendor = userProfile.role === 'vendor';
   const { updateStatus, kategori } = tentukanStatusBPM(row);
   const namaApprover = cariNamaStatusApproval(updateStatus, row.requestor);
   const isTerbayar = kategori === 'Terbayar';
   const infoAksiVendor = cekTahapAksiVendor(updateStatus);
 
   indexCheckpointAktif = cariIndexCheckpointTerdekat(row);
-  indexKelokanAktif = 0;
   const aturanAwal = dapatkanAturanCheckpoint(indexCheckpointAktif);
 
   document.getElementById('edit-modal-title').textContent = isVendor
@@ -378,7 +406,7 @@ function bukaModalEditVIP(submissionNo) {
       ${blokCeklisVendor}
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 space-y-2 mt-2">
-        <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">🚗 Jalur Kelokan & Rel Terminal VIP</div>
+        <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400">🚆 Jalur Kereta Top-Down (Step 1–32)</div>
         <div id="roket-lanes-container"></div>
         <div id="timeline-kontrak-riwayat" class="max-h-20 overflow-y-auto pt-1"></div>
       </div>
@@ -464,15 +492,14 @@ function bukaModalEditVIP(submissionNo) {
 
     <div class="rounded-xl border border-emerald-500/35 bg-zinc-950/85 p-2.5 space-y-2 mb-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-400">🚗 Jalur Kelokan Submission & Rel Terminal</span>
-        <span class="text-[9.5px] text-zinc-400">Klik kelokan submission atau terminal rel untuk menggerakkan 🚗</span>
+        <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-400">🚆 Jalur Kereta Top-Down & Checkpoint (1–32)</span>
+        <span class="text-[9.5px] text-zinc-400">Klik angka 1–32 pada tikungan rel atau gunakan tombol Maju/Mundur</span>
       </div>
 
       <div id="roket-lanes-container"></div>
       <div id="timeline-kontrak-riwayat" class="max-h-20 overflow-y-auto pt-1"></div>
     </div>
 
-    <!-- BAGIAN BAWAH: OTOMATIS TERISI DARI POSISI MOBIL 🚗 (KECUALI CATATAN PROGRES) -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
       <div>
         <label class="text-[10px] text-zinc-400">Requestor (User Submit • Otomatis)</label>
@@ -491,15 +518,15 @@ function bukaModalEditVIP(submissionNo) {
         <input type="number" id="ed-vip-nilai" readonly value="${Number(row.jumlah_tagihan_sesudah_ppn) || 0}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-emerald-400 font-semibold cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-[10px] text-zinc-400">Latest Submission Status (Otomatis dari 🚗)</label>
+        <label class="text-[10px] text-zinc-400">Latest Submission Status (Otomatis dari 🚆)</label>
         <input type="text" id="ed-vip-latest" readonly value="${latestAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-sky-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-[10px] text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚗)</label>
+        <label class="text-[10px] text-zinc-400">Hardcopy Submission Status (Otomatis dari 🚆)</label>
         <input type="text" id="ed-vip-hardcopy" readonly value="${hardcopyAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-amber-300 cursor-not-allowed" />
       </div>
       <div>
-        <label class="text-[10px] text-zinc-400">Tax Verification Status (Otomatis dari 🚗)</label>
+        <label class="text-[10px] text-zinc-400">Tax Verification Status (Otomatis dari 🚆)</label>
         <input type="text" id="ed-vip-tax" readonly value="${taxAwal}" class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-purple-300 cursor-not-allowed" />
       </div>
       <div>
@@ -508,7 +535,6 @@ function bukaModalEditVIP(submissionNo) {
       </div>
     </div>
 
-    <!-- CATATAN PROGRES TETAP DAPAT DIISI BEBAS -->
     <div class="mt-2.5">
       <label class="text-[10.5px] text-emerald-400 font-semibold">Catatan Progres / Keterangan Tambahan (Dapat Ditulis Manual)</label>
       <textarea id="ed-vip-catatan" rows="2" placeholder="Tulis catatan progres, kendala, atau keterangan tambahan bila diperlukan..."
